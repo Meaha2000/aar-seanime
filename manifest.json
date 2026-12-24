@@ -1,0 +1,28 @@
+{
+  "id": "aar-semantic-search",
+  "name": "Anime Akashic Records (AAR)",
+  "version": "0.8.2",
+  "manifestURI": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/manifest.json",
+  "language": "javascript",
+  "type": "plugin",
+  "description": "Semantic anime/manga search (local library or 221k+ catalog), timestamped scene/lore finder, and multi-seed recommendations — powered by the official aarecords SDK. Requires a free API key from https://aarecords.tech/signup.",
+  "author": "Anime Akashic Records",
+  "icon": "https://aarecords.tech/assets/img/icon-192.png",
+  "website": "https://aarecords.tech",
+  "readme": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/README.md",
+  "notes": "Requires an API key from https://aarecords.tech/signup. Enter your key inside the AAR tray Settings tab.",
+  "lang": "multi",
+  "payloadURI": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/dist/plugin.js",
+  "plugin": {
+    "version": "1",
+    "permissions": {
+      "scopes": ["database", "anilist", "storage"],
+      "allow": {
+        "networkAccess": {
+          "allowedDomains": ["api.aarecords.tech"],
+          "reasoning": "Required to call the official Anime Akashic Records API (api.aarecords.tech) via the aarecords SDK."
+        }
+      }
+    }
+  }
+}
