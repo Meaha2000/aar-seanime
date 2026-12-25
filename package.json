@@ -1,6 +1,6 @@
 {
   "name": "aar-seanime",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "private": true,
   "description": "Official Anime Akashic Records (AAR) semantic search, scene finder, and recommendation plugin for Seanime — powered 100% by the official aarecords JS SDK.",
   "scripts": {

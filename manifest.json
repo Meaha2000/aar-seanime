@@ -1,27 +1,39 @@
 {
   "id": "aar-semantic-search",
   "name": "Anime Akashic Records (AAR)",
-  "version": "0.8.2",
+  "version": "0.9.0",
   "manifestURI": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/manifest.json",
   "language": "javascript",
   "type": "plugin",
-  "description": "Semantic anime/manga search (local library or 221k+ catalog), timestamped scene/lore finder, and multi-seed recommendations — powered by the official aarecords SDK. Requires a free API key from https://aarecords.tech/signup.",
+  "description": "Semantic anime/manga search (local library or 221k+ catalog), timestamped scene/lore finder, and multi-seed recommendations — powered by the official aarecords SDK. Supports Cloud API (https://aarecords.tech/signup) and optional Local Offline AI (NVIDIA CUDA, AMD/Intel DirectML, Apple MPS, CPU + Qdrant Embedded).",
   "author": "Anime Akashic Records",
   "icon": "https://aarecords.tech/assets/img/icon-192.png",
   "website": "https://aarecords.tech",
   "readme": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/README.md",
-  "notes": "Requires an API key from https://aarecords.tech/signup. Enter your key inside the AAR tray Settings tab.",
+  "notes": "Cloud Mode requires a free API key from https://aarecords.tech/signup. Optional Local Offline Mode runs AAR-AnimeEmbed & AAR-AnimeRerank open-weight models directly on your GPU/CPU with Qdrant Embedded or SQLite+FTS5.",
   "lang": "multi",
   "payloadURI": "https://raw.githubusercontent.com/Meaha2000/aar-seanime/main/dist/plugin.js",
   "plugin": {
     "version": "1",
     "permissions": {
-      "scopes": ["database", "anilist", "storage"],
+      "scopes": ["database", "anilist", "storage", "system"],
       "allow": {
         "networkAccess": {
-          "allowedDomains": ["api.aarecords.tech"],
-          "reasoning": "Required to call the official Anime Akashic Records API (api.aarecords.tech) via the aarecords SDK."
-        }
+          "allowedDomains": ["api.aarecords.tech", "127.0.0.1", "localhost"],
+          "reasoning": "Required to call the official Anime Akashic Records Cloud API (api.aarecords.tech) or your local offline AAR sidecar (127.0.0.1:43220) via the aarecords SDK."
+        },
+        "readPaths": ["$HOME/**", "$CACHE/**", "$CONFIG/**", "$TEMP/**"],
+        "writePaths": ["$HOME/**", "$CACHE/**", "$CONFIG/**", "$TEMP/**"],
+        "commandScopes": [
+          { "command": "uv", "args": [{ "validator": "$ARGS" }] },
+          { "command": "py", "args": [{ "validator": "$ARGS" }] },
+          { "command": "python", "args": [{ "validator": "$ARGS" }] },
+          { "command": "python3", "args": [{ "validator": "$ARGS" }] },
+          { "command": "powershell", "args": [{ "validator": "$ARGS" }] },
+          { "command": "sh", "args": [{ "validator": "$ARGS" }] },
+          { "command": "bash", "args": [{ "validator": "$ARGS" }] },
+          { "command": "nvidia-smi", "args": [{ "validator": "$ARGS" }] }
+        ]
       }
     }
   }

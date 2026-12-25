@@ -2,3 +2,16 @@ node_modules/
 manifest.dev.json
 *.log
 .DS_Store
+__pycache__/
+*.pyc
+*.pyo
+*.sqlite3
+*.sqlite3-*
+setup_state.json
+local-engine/.venv/
+local-engine/hf_cache/
+local-engine/uv_cache/
+local-engine/pip_cache/
+local-engine/tmp/
+local-engine/local_data/
+local-engine/live_data/

@@ -41,9 +41,31 @@ const WEIGHT_PRESETS: Record<WeightPresetOption, { label: string; story: number;
 };
 
 type RecsModeOption = "both" | "aar_only" | "seanime_only";
+type EngineModeOption = "cloud" | "local";
 
 interface PluginPrefs {
   prefsVersion?: number;
+  // Engine Backend (Cloud API vs Local Offline Sidecar)
+  engineMode: EngineModeOption;
+  localServerUrl: string;
+  localInstallDir: string;
+  localModelBackend: "auto" | "aar_local" | "lexical_hash";
+  localEmbedSize: "0.6b" | "4b";
+  localEmbedPrecision: "fp16" | "fp8";
+  localEmbedDim: 512 | 1024 | 2560;
+  localMaxContextChars: 512 | 1024 | 2048 | 4096;
+  localMaxQueryChars: 192 | 384 | 768;
+  localBatchSize: 2 | 4 | 8 | 16 | 32;
+  localIdleUnloadSeconds: 0 | 120 | 300 | 600 | 1800;
+  localDefaultMode: "hybrid" | "vector" | "keyword";
+  localDenseWeight: number;
+  localVectorBackend: "sqlite" | "qdrant";
+  localRerankEnabled: boolean;
+  localRerankSize: "0.6b" | "4b";
+  localRerankPrecision: "fp16" | "fp8";
+  localRerankTopK: 5 | 10 | 20 | 40;
+  localDevice: "auto" | "cuda" | "dml" | "mps" | "cpu";
+  localAutoGpuFallback: boolean;
   // Module / Feature Visibility Controls
   recsMode: RecsModeOption;
   enableSearchPage: boolean;
@@ -90,6 +112,26 @@ const PREFS_VERSION = 3;
 
 const DEFAULT_PREFS: PluginPrefs = {
   prefsVersion: PREFS_VERSION,
+  engineMode: "cloud",
+  localServerUrl: "http://127.0.0.1:43220",
+  localInstallDir: "",
+  localModelBackend: "auto",
+  localEmbedSize: "0.6b",
+  localEmbedPrecision: "fp16",
+  localEmbedDim: 512,
+  localMaxContextChars: 1024,
+  localMaxQueryChars: 384,
+  localBatchSize: 8,
+  localIdleUnloadSeconds: 600,
+  localDefaultMode: "hybrid",
+  localDenseWeight: 0.72,
+  localVectorBackend: "qdrant",
+  localRerankEnabled: false,
+  localRerankSize: "0.6b",
+  localRerankPrecision: "fp16",
+  localRerankTopK: 20,
+  localDevice: "auto",
+  localAutoGpuFallback: true,
   recsMode: "both",
   enableSearchPage: true,
   enableDiscoverBar: true,
@@ -397,7 +439,30 @@ export function registerUI(ctx: $ui.Context): void {
   {
     const adaptedFetch = createSeanimeFetchAdapter(ctx);
 
+    function normalizeLocalUrl(raw?: string): string {
+      const u = String(raw || "http://127.0.0.1:43220").trim().replace(/\/+$/, "");
+      return /^https?:\/\//i.test(u) ? u : `http://${u}`;
+    }
+
+    function isLocalMode(): boolean {
+      return prefsState.get().engineMode === "local";
+    }
+
+    function hasBackendReady(): boolean {
+      return isLocalMode() || Boolean(getStoredApiKey());
+    }
+
     function makeClient(overrideKey?: string): AARClient | null {
+      const p = prefsState.get();
+      if (p.engineMode === "local") {
+        // Official `aarecords` SDK pointed directly at the local offline sidecar!
+        return new AARClient({
+          baseUrl: normalizeLocalUrl(p.localServerUrl),
+          apiKey: "aar_local",
+          timeoutMs: 0,
+          fetch: adaptedFetch,
+        });
+      }
       const key = (overrideKey !== undefined ? overrideKey : getStoredApiKey()).trim();
       if (!key) return null;
       return new AARClient({ apiKey: key, timeoutMs: 0, fetch: adaptedFetch });
@@ -408,10 +473,20 @@ export function registerUI(ctx: $ui.Context): void {
     const apiKeyState = ctx.state<string>(getStoredApiKey());
     const settingsSubTab = ctx.state<"account" | "modules" | "search" | "seeds" | "theme">("account");
     const loading = ctx.state<boolean>(false);
+    const localBusy = ctx.state<boolean>(false);
+    const localStatusInfo = ctx.state<any>(null);
+    const localHwInfo = ctx.state<any>(null);
+    const localSetupPct = ctx.state<number>(0);
+    const localSetupStage = ctx.state<string>("");
+    const localSetupLog = ctx.state<string>("");
+    const localServerRunning = ctx.state<boolean>(false);
+    let localServerProc: $os.Cmd | null = null;
     const errorMsg = ctx.state<string>("");
     const statusMsg = ctx.state<string>("");
     const balanceInfo = ctx.state<any>(null);
     const apiKeyInput = ctx.fieldRef<string>(getStoredApiKey());
+    const localUrlInput = ctx.fieldRef<string>(prefsState.get().localServerUrl || "http://127.0.0.1:43220");
+    const localInstallDirInput = ctx.fieldRef<string>(prefsState.get().localInstallDir || "");
 
     // Scoped Episode / Anime Search Modal state
     const modalTargetMediaId = ctx.state<number>(0);
@@ -465,7 +540,7 @@ export function registerUI(ctx: $ui.Context): void {
 
     const initPrefs = prefsState.get();
     let latestRecsState: any = {
-      mediaId: 0, kind: "anime", title: "", hasKey: Boolean(getStoredApiKey()),
+      mediaId: 0, kind: "anime", title: "", hasKey: hasBackendReady(),
       autoLoad: initPrefs.autoLoadAnimeRecs, scope: initPrefs.recScope,
       showMatchBadge: initPrefs.showMatchBadge, showSearchButton: initPrefs.enableInAnimeSearch,
       loaded: false, loading: false,
@@ -473,7 +548,7 @@ export function registerUI(ctx: $ui.Context): void {
       showInAnimeSearch: false, iaLoading: false, iaError: "", iaAnswer: "", iaScenes: [],
     };
     let latestDiscoverState: any = {
-      hasKey: Boolean(getStoredApiKey()), badge: "Key Required", scope: initPrefs.searchScope,
+      hasKey: hasBackendReady(), badge: isLocalMode() ? "Local Offline" : "Key Required", scope: initPrefs.searchScope,
       localCount: getLocalAniListIds().rawIds.length, localOnly: initPrefs.defaultLocalOnly,
       nsfw: initPrefs.includeNsfw, showMatchBadge: initPrefs.showMatchBadge,
       tabs: { foryou: initPrefs.discoverShowForYou, scenes: initPrefs.discoverShowScenes, semantic: initPrefs.discoverShowSemantic },
@@ -580,7 +655,7 @@ export function registerUI(ctx: $ui.Context): void {
     }
 
     function openScopedModal(mediaId: number, title: string, episodeNumber: number | null): void {
-      if (!getStoredApiKey()) {
+      if (!hasBackendReady()) {
         openSettingsInTray("account");
         ctx.toast.warning("Please connect your AAR API key first.");
         return;
@@ -628,6 +703,10 @@ export function registerUI(ctx: $ui.Context): void {
 
     // ---------- Core SDK Actions (deduplicated & throttled — ZERO storms!) ----------
     async function refreshBalance(silent = true): Promise<any | null> {
+      if (isLocalMode()) {
+        await refreshLocalStatus(silent);
+        return null;
+      }
       const key = getStoredApiKey();
       const client = makeClient(key);
       if (!client) {
@@ -707,7 +786,7 @@ export function registerUI(ctx: $ui.Context): void {
       } catch (err) {
         activeMediaLoaded = false;
         if (activeMediaId === mediaId) {
-          pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, hasKey: Boolean(getStoredApiKey()), loaded: false, loading: false, error: formatSdkError(err) });
+          pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, hasKey: hasBackendReady(), loaded: false, loading: false, error: formatSdkError(err) });
         }
       }
     }
@@ -792,7 +871,7 @@ export function registerUI(ctx: $ui.Context): void {
             const hasCached = Array.isArray(cached) && cached.length > 0;
             if (hasCached) activeMediaLoaded = true;
             pushRecsPatch({
-              mediaId: mid, kind, title: "", hasKey: Boolean(getStoredApiKey()),
+              mediaId: mid, kind, title: "", hasKey: hasBackendReady(),
               autoLoad: p.autoLoadAnimeRecs, scope: effectiveScope,
               showSearchButton: p.enableInAnimeSearch,
               loaded: hasCached, loading: false, error: "",
@@ -808,8 +887,8 @@ export function registerUI(ctx: $ui.Context): void {
           p.enableDiscoverBar && discoverActiveTab !== "schedule"
         );
         pushDiscoverPatch({
-          hasKey: Boolean(getStoredApiKey()),
-          badge: balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : (getStoredApiKey() ? "Connected" : "Key Required"),
+          hasKey: hasBackendReady(),
+          badge: isLocalMode() ? (localStatusInfo.get() ? `Local · ${fmtNum(localStatusInfo.get()?.store?.works_count || 0)} works` : "Local Offline") : (balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : (getStoredApiKey() ? "Connected" : "Key Required")),
           scope: p.searchScope, localCount: getLocalAniListIds().rawIds.length,
           tabs: { foryou: p.discoverShowForYou, scenes: p.discoverShowScenes, semantic: p.discoverShowSemantic },
           theme: buildThemePayload(p),
@@ -831,8 +910,8 @@ export function registerUI(ctx: $ui.Context): void {
       // Always default to For You FIRST; if user has NO AniList ratings, fall back cleanly to Semantic (0 quota spent!)
       const shouldFallback = localSeeds.positiveIds.length === 0 && p.discoverShowSemantic;
       pushDiscoverPatch({
-        hasKey: Boolean(getStoredApiKey()),
-        badge: balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : (getStoredApiKey() ? "Connected" : "Key Required"),
+        hasKey: hasBackendReady(),
+        badge: isLocalMode() ? (localStatusInfo.get() ? `Local · ${fmtNum(localStatusInfo.get()?.store?.works_count || 0)} works` : "Local Offline") : (balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : (getStoredApiKey() ? "Connected" : "Key Required")),
         scope: effectiveDiscoverScope,
         localCount: getLocalAniListIds().rawIds.length,
         localOnly: p.defaultLocalOnly, nsfw: p.includeNsfw, showMatchBadge: p.showMatchBadge,
@@ -843,7 +922,8 @@ export function registerUI(ctx: $ui.Context): void {
         tabs: { foryou: p.discoverShowForYou, scenes: p.discoverShowScenes, semantic: p.discoverShowSemantic },
         theme: buildThemePayload(p),
       });
-      if (getStoredApiKey() && !balanceInfo.get()) void refreshBalance(true);
+      if (isLocalMode() && !localStatusInfo.get()) void refreshLocalStatus(true);
+      else if (getStoredApiKey() && !balanceInfo.get()) void refreshBalance(true);
     });
     discoverWebview.channel.on("open-settings", (payload: any) => openSettingsInTray(payload?.tab || "account"));
     discoverWebview.channel.on("open-entry", (payload: any) => { const id = Number(payload?.id || 0); if (id > 0) openMediaRoute(id, discoverActiveTab === "manga" ? "manga" : "anime"); });
@@ -873,7 +953,7 @@ export function registerUI(ctx: $ui.Context): void {
             workIds = lib.prefixed;
           }
           const data = await client.request("POST", "/v2/search", {
-            body: { question: q, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.useRerank, answer: p.includeAnswer, expand_franchise: p.expandFranchise, scope: buildSearchScope(effectiveDiscoverScope, nsfw, workIds) },
+            body: { question: q, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.engineMode === "local" ? p.localRerankEnabled : p.useRerank, answer: p.includeAnswer, expand_franchise: p.expandFranchise, scope: buildSearchScope(effectiveDiscoverScope, nsfw, workIds) },
           });
           const raw = Array.isArray(data?.results) ? data.results : [];
           const items = raw.map(sanitizeCardItem).filter((x: any) => Number(x?.anilist_id || 0) > 0);
@@ -895,7 +975,7 @@ export function registerUI(ctx: $ui.Context): void {
         const p = prefsState.get();
         pushRecsPatch({
           ...latestRecsState,
-          hasKey: Boolean(getStoredApiKey()),
+          hasKey: hasBackendReady(),
           autoLoad: p.autoLoadAnimeRecs,
           showSearchButton: p.enableInAnimeSearch,
           theme: buildThemePayload(p),
@@ -947,7 +1027,7 @@ export function registerUI(ctx: $ui.Context): void {
     attachAnimeBottomLazyObserver(ctx, () => {
       const p = prefsState.get();
       const sectionEnabled = p.recsMode !== "seanime_only" && (activeMediaKind === "manga" ? p.enableMangaRecs : p.enableAnimeRecs);
-      if (activeMediaId > 0 && p.autoLoadAnimeRecs && sectionEnabled && !activeMediaLoaded && getStoredApiKey()) {
+      if (activeMediaId > 0 && p.autoLoadAnimeRecs && sectionEnabled && !activeMediaLoaded && hasBackendReady()) {
         void loadInlineAnimeRecs(activeMediaId, false);
       }
     });
@@ -955,7 +1035,7 @@ export function registerUI(ctx: $ui.Context): void {
     const searchIntegration = attachSearchPageIntegration(ctx, {
       isEnabled: () => prefsState.get().enableSearchPage,
       isScenesEnabled: () => prefsState.get().discoverShowScenes,
-      hasKey: () => Boolean(getStoredApiKey()),
+      hasKey: () => hasBackendReady(),
       getShowMatchBadge: () => prefsState.get().showMatchBadge,
       getAccentColor: () => ACCENT_PRESETS[prefsState.get().accentPreset] || ACCENT_PRESETS.indigo,
       onRequireKey: () => openSettingsInTray("account"),
@@ -972,7 +1052,7 @@ export function registerUI(ctx: $ui.Context): void {
         if (filters.tags && filters.tags.length > 0) scope.tags = filters.tags;
         try {
           const data = await client.request("POST", "/v2/search", {
-            body: { question: filters.query, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.useRerank, answer: false, expand_franchise: p.expandFranchise, scope },
+            body: { question: filters.query, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.engineMode === "local" ? p.localRerankEnabled : p.useRerank, answer: false, expand_franchise: p.expandFranchise, scope },
           });
           const raw = Array.isArray(data?.results) ? data.results : [];
           const items = raw.map(sanitizeCardItem).filter((x: any) => Number(x?.anilist_id || 0) > 0);
@@ -1005,12 +1085,25 @@ export function registerUI(ctx: $ui.Context): void {
       if (initial?.pathname) { syncActiveRoute(initial.pathname, initial.searchParams); searchIntegration.onRouteChange(initial.pathname); }
     } catch {}
 
-    tray.onOpen(() => { if (getStoredApiKey()) void refreshBalance(true); });
+    tray.onOpen(() => {
+      if (isLocalMode()) {
+        const autoDir = resolveInstallDir();
+        if (autoDir && findBootstrapScript(autoDir) && autoDir !== prefsState.get().localInstallDir) {
+          updatePrefs({ localInstallDir: autoDir });
+        }
+        void refreshLocalStatus(true);
+        if (autoDir && findBootstrapScript(autoDir) && !localHwInfo.get()) {
+          detectLocalHardware();
+        }
+      } else if (getStoredApiKey()) {
+        void refreshBalance(true);
+      }
+    });
 
     // ---------- Native Actions: Anime Page Buttons + Episode Menus ----------
     const similarBtn = ctx.action.newAnimePageButton({ label: "Similar (AAR)", intent: "primary-subtle", tooltipText: "Load & scroll to AAR Recommendations" });
     similarBtn.onClick(({ media }) => {
-      if (!getStoredApiKey()) { openSettingsInTray("account"); return; }
+      if (!hasBackendReady()) { openSettingsInTray("account"); return; }
       const title = media?.title?.userPreferred || media?.title?.english || media?.title?.romaji || `AniList #${media.id}`;
       activeMediaId = media.id;
       activeMediaKind = "anime";
@@ -1031,7 +1124,7 @@ export function registerUI(ctx: $ui.Context): void {
 
     const mangaSimilarBtn = ctx.action.newMangaPageButton({ label: "Similar (AAR)", intent: "primary-subtle", tooltipText: "Load & scroll to AAR Manga Recommendations" });
     mangaSimilarBtn.onClick(({ media }) => {
-      if (!getStoredApiKey()) { openSettingsInTray("account"); return; }
+      if (!hasBackendReady()) { openSettingsInTray("account"); return; }
       const title = media?.title?.userPreferred || media?.title?.english || media?.title?.romaji || `AniList #${media.id}`;
       activeMediaId = media.id;
       activeMediaKind = "manga";
@@ -1195,6 +1288,588 @@ export function registerUI(ctx: $ui.Context): void {
       tray.update();
     }
 
+    function collectAniListWorksForLocalIndex(): any[] {
+      const out: any[] = [];
+      const seen: Record<string, boolean> = {};
+      try {
+        const col = $anilist.getAnimeCollection(false);
+        const lists = col?.MediaListCollection?.lists || [];
+        for (let i = 0; i < lists.length; i++) {
+          const entries = lists[i]?.entries || [];
+          for (let j = 0; j < entries.length; j++) {
+            const m = entries[j]?.media;
+            const id = Number(m?.id || 0);
+            if (!id || seen[String(id)]) continue;
+            seen[String(id)] = true;
+            out.push({
+              anilist_id: id,
+              mal_id: m?.idMal || null,
+              type: "anime",
+              format: m?.format || "TV",
+              title: m?.title?.userPreferred || m?.title?.romaji || m?.title?.english || `#${id}`,
+              title_english: m?.title?.english || "",
+              description: m?.description || "",
+              genres: Array.isArray(m?.genres) ? m.genres : [],
+              release_year: m?.seasonYear || m?.startDate?.year || null,
+              score: (m as any)?.averageScore ?? (m as any)?.meanScore ?? null,
+              popularity: (m as any)?.popularity || 0,
+              is_adult: Boolean(m?.isAdult),
+              image_url: m?.coverImage?.large || m?.coverImage?.medium || "",
+            });
+          }
+        }
+      } catch {}
+      return out;
+    }
+
+    function localSidecarCall(method: "GET" | "POST", path: string, body?: any, timeoutSec = 30): Promise<any> {
+      const url = normalizeLocalUrl(localUrlInput.current || prefsState.get().localServerUrl) + path;
+      const opts: $ui.FetchOptions = { method, headers: { "Content-Type": "application/json" }, timeout: timeoutSec };
+      if (body !== undefined) opts.body = JSON.stringify(body);
+      return ctx.fetch(url, opts).then((res) => {
+        const rawP = typeof (res as any).text === "function"
+          ? Promise.resolve((res as any).text())
+          : Promise.resolve(String((res as any).body || "{}"));
+        return rawP.then((txt) => {
+          let parsed: any = {};
+          if (txt) {
+            try { parsed = JSON.parse(txt); }
+            catch { throw new Error(`Invalid JSON from local server (HTTP ${res.status}): ${String(txt).slice(0, 120)}`); }
+          }
+          if (!res.ok) throw new Error(parsed?.detail || `Local server HTTP ${res.status}`);
+          return parsed;
+        });
+      });
+    }
+
+    function refreshLocalStatus(silent = false): Promise<void> {
+      const url = normalizeLocalUrl(localUrlInput.current || prefsState.get().localServerUrl);
+      if (url !== prefsState.get().localServerUrl) updatePrefs({ localServerUrl: url });
+      localBusy.set(true); errorMsg.set(""); if (!silent) statusMsg.set("");
+      return localSidecarCall("GET", "/local/status").then(
+        (st) => {
+          localStatusInfo.set(st);
+          const wc = st?.store?.works_count ?? 0;
+          pushDiscoverPatch({ hasKey: true, badge: `Local · ${fmtNum(wc)} works` });
+          pushRecsPatch({ hasKey: true });
+          if (st?.models?.hardware) {
+            localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+          }
+          if (!silent) statusMsg.set(`Local server online (${st?.models?.active_embed_backend || st?.models?.configured_model_backend || "auto"}, ${wc} works).`);
+        },
+        (err) => {
+          localStatusInfo.set(null);
+          if (!silent) errorMsg.set(`Local server unreachable at ${url}: ${formatSdkError(err)}`);
+        }
+      ).then(() => { localBusy.set(false); tray.update(); });
+    }
+
+    function syncLibraryToLocalIndex(): Promise<void> {
+      localBusy.set(true); errorMsg.set(""); statusMsg.set("Indexing AniList library locally...");
+      tray.update();
+      const works = collectAniListWorksForLocalIndex();
+      if (works.length === 0) {
+        errorMsg.set("No AniList anime found in Seanime yet.");
+        localBusy.set(false); tray.update();
+        return Promise.resolve();
+      }
+      return localSidecarCall("POST", "/local/index", { works }, 300).then(
+        (res) => {
+          statusMsg.set(`Indexed ${res?.indexed || 0} works locally (${res?.skipped_unchanged || 0} unchanged, ${res?.total_in_store || 0} total).`);
+          ctx.toast.success(`Local index updated: ${res?.total_in_store || 0} works.`);
+          return refreshLocalStatus(true);
+        },
+        (err) => {
+          errorMsg.set(`Local index failed: ${formatSdkError(err)}`);
+          localBusy.set(false); tray.update();
+        }
+      );
+    }
+
+    function applyConfigToLocalServer(patch?: Partial<PluginPrefs>): Promise<void> {
+      const p = patch ? { ...prefsState.get(), ...patch } : prefsState.get();
+      if (patch) updatePrefs(patch);
+      if (p.engineMode !== "local") return Promise.resolve();
+      if (!localStatusInfo.get() && !localServerRunning.get()) {
+        statusMsg.set(`Saved locally (${p.localEmbedSize}/${p.localEmbedPrecision}, dim=${p.localEmbedDim}, dev=${p.localDevice}). Will apply when server starts.`);
+        tray.update();
+        return Promise.resolve();
+      }
+      return localSidecarCall("POST", "/local/config", {
+        model_backend: p.localModelBackend,
+        embed_size: p.localEmbedSize,
+        embed_precision: p.localEmbedPrecision,
+        embed_dim: p.localEmbedDim,
+        max_context_chars: p.localMaxContextChars,
+        max_query_chars: p.localMaxQueryChars,
+        batch_size: p.localBatchSize,
+        idle_unload_seconds: p.localIdleUnloadSeconds,
+        default_mode: p.localDefaultMode,
+        dense_weight: p.localDenseWeight,
+        keyword_weight: Number((1 - p.localDenseWeight).toFixed(2)),
+        vector_backend: p.localVectorBackend,
+        rerank_enabled: p.localRerankEnabled,
+        rerank_size: p.localRerankSize,
+        rerank_precision: p.localRerankPrecision,
+        rerank_top_k: p.localRerankTopK,
+        device: p.localDevice,
+        auto_gpu_fallback: p.localAutoGpuFallback,
+      }).then(
+        (st) => {
+          localStatusInfo.set(st);
+          if (st?.models?.hardware) {
+            localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+          }
+          statusMsg.set(`Local config saved (${p.localEmbedSize}/${p.localEmbedPrecision}, dim=${p.localEmbedDim}, ctx=${p.localMaxContextChars}, dev=${p.localDevice}).`);
+        },
+        (err) => {
+          errorMsg.set(`Could not update local server config: ${formatSdkError(err)}`);
+        }
+      ).then(() => { tray.update(); });
+    }
+
+    // ---------- Self-Contained Local Engine Manager (Auto-Detect GPU, Install Env, Download Model, Start/Stop) ----------
+    function decodeBytes(raw?: Uint8Array): string {
+      if (!raw || raw.length === 0) return "";
+      try {
+        if (typeof TextDecoder !== "undefined") return new TextDecoder("utf-8").decode(raw);
+      } catch {}
+      let out = "";
+      for (let i = 0; i < raw.length; i++) out += String.fromCharCode(raw[i]);
+      return out;
+    }
+
+    function cmdOutputText(raw: any): string {
+      if (!raw) return "";
+      if (typeof raw === "string") return raw.trim();
+      if (raw.length !== undefined) return decodeBytes(raw as Uint8Array).trim();
+      return String(raw).trim();
+    }
+
+    function discoverLocalEngineDir(): string {
+      const isWin = ($os.platform || "").toLowerCase() === "windows";
+      const candidates: string[] = [];
+      const typed = String(localInstallDirInput.current || "").trim();
+      const saved = String(prefsState.get().localInstallDir || "").trim();
+      if (typed) candidates.push(typed);
+      if (saved) candidates.push(saved);
+      // Portable sibling discovery (e.g. seanime/ next to aar-seanime/local-engine/)
+      candidates.push($filepath.join("..", "aar-seanime", "local-engine"));
+      candidates.push($filepath.join(".", "aar-seanime", "local-engine"));
+      candidates.push($filepath.join(".", "local-engine"));
+      try { const c = $os.cacheDir(); if (c) candidates.push($filepath.join(c, "aar-local")); } catch {}
+      try { const h = $os.homeDir(); if (h) candidates.push($filepath.join(h, "aar-local")); } catch {}
+
+      for (const cand of candidates) {
+        if (!cand) continue;
+        if (findBootstrapScript(cand)) {
+          try {
+            if (isWin && !/^[a-zA-Z]:[\\/]/.test(cand) && !cand.startsWith("\\\\")) {
+              const raw = $os.cmd("powershell", "-NoProfile", "-Command", `(Resolve-Path -LiteralPath '${cand.replace(/'/g, "''")}').Path`).output();
+              const abs = cmdOutputText(raw);
+              if (abs && /^[a-zA-Z]:[\\/]/.test(abs) && findBootstrapScript(abs)) return abs;
+            }
+          } catch {}
+          return cand;
+        }
+      }
+      if (typed) return typed;
+      try {
+        const base = $os.cacheDir() || $os.homeDir() || ".";
+        return $filepath.join(base, "aar-local");
+      } catch {
+        return "aar-local";
+      }
+    }
+
+    function resolveInstallDir(): string {
+      const resolved = discoverLocalEngineDir();
+      if (resolved && findBootstrapScript(resolved) && resolved !== String(localInstallDirInput.current || "").trim()) {
+        try { localInstallDirInput.setValue(resolved); } catch {}
+      }
+      return resolved;
+    }
+
+    function pathExists(p: string): boolean {
+      try { $os.stat(p); return true; } catch { return false; }
+    }
+
+    function findBootstrapScript(installDir: string): string {
+      const candidates = [
+        $filepath.join(installDir, "aar_local", "bootstrap.py"),
+        $filepath.join(installDir, "local-engine", "aar_local", "bootstrap.py"),
+      ];
+      for (const c of candidates) {
+        if (pathExists(c)) return c;
+      }
+      return "";
+    }
+
+    function findVenvPython(installDir: string): string {
+      const isWin = ($os.platform || "").toLowerCase() === "windows";
+      const candidates = isWin
+        ? [
+            $filepath.join(installDir, ".venv", "Scripts", "python.exe"),
+            $filepath.join(installDir, "local-engine", ".venv", "Scripts", "python.exe"),
+          ]
+        : [
+            $filepath.join(installDir, ".venv", "bin", "python"),
+            $filepath.join(installDir, "local-engine", ".venv", "bin", "python"),
+          ];
+      for (const c of candidates) {
+        if (pathExists(c)) return c;
+      }
+      return "";
+    }
+
+    function findSystemPython(): { cmd: string; preArgs: string[] } {
+      const isWin = ($os.platform || "").toLowerCase() === "windows";
+      const trials = isWin
+        ? [{ cmd: "py", preArgs: ["-3.12"] }, { cmd: "py", preArgs: ["-3"] }, { cmd: "python3", preArgs: [] }, { cmd: "python", preArgs: [] }]
+        : [{ cmd: "python3", preArgs: [] }, { cmd: "python", preArgs: [] }];
+      for (const t of trials) {
+        try {
+          const out = cmdOutputText($os.cmd(t.cmd, ...t.preArgs, "-c", "import sys; print(sys.version_info[0])").output());
+          if (out.startsWith("3")) return t;
+        } catch {}
+      }
+      return { cmd: isWin ? "py" : "python3", preArgs: isWin ? ["-3"] : [] };
+    }
+
+    function parseLocalPort(urlStr: string): string {
+      const m = String(urlStr || "").match(/:(\d+)/);
+      return m ? m[1] : "43220";
+    }
+
+    function detectLocalHardware(): void {
+      const typedDir = String(localInstallDirInput.current || "").trim();
+      const dir = typedDir || resolveInstallDir();
+      localBusy.set(true); errorMsg.set(""); statusMsg.set("Probing GPU, VRAM, RAM & disk...");
+      tray.update();
+      const finish = () => { localBusy.set(false); tray.update(); };
+      // Generator-free Promise chain avoids dop251/goja loadStashLex panic on rejected fetch!
+      localSidecarCall("GET", "/local/hardware?refresh=true").then(
+        (hwResp) => {
+          if (hwResp && hwResp.hardware) {
+            localHwInfo.set(hwResp);
+            statusMsg.set(hwResp.model_fit?.reason || "Hardware detected via live sidecar.");
+            finish();
+            return;
+          }
+          runColdProbe(dir, finish);
+        },
+        () => {
+          runColdProbe(dir, finish);
+        }
+      );
+    }
+
+    function runColdProbe(dir: string, finish: () => void): void {
+      try {
+        const boot = findBootstrapScript(dir);
+        if (!boot) {
+          errorMsg.set(`bootstrap.py not found in "${dir}". Paste your local-engine folder path in 'Local Engine Dir' above and click Detect GPU.`);
+          finish();
+          return;
+        }
+        if (dir !== prefsState.get().localInstallDir) updatePrefs({ localInstallDir: dir });
+        const p = prefsState.get();
+        const venvPy = findVenvPython(dir);
+        const py = venvPy ? { cmd: venvPy, preArgs: [] as string[] } : findSystemPython();
+        const args = [
+          ...py.preArgs, boot, "probe",
+          "--install-dir", dir,
+          "--embed-size", p.localEmbedSize,
+          "--embed-precision", p.localEmbedPrecision,
+          "--device", p.localDevice,
+        ];
+        if (p.localRerankEnabled) args.push("--with-rerank");
+        const buf: string[] = [];
+        const ac = $osExtra.asyncCmd(py.cmd, ...args);
+        ac.run((data, err, exitCode) => {
+          if (data) buf.push(decodeBytes(data));
+          if (err) buf.push(decodeBytes(err));
+          if (exitCode !== undefined) {
+            try {
+              const joined = buf.join("").trim();
+              const jStart = joined.indexOf("{");
+              if (jStart >= 0) {
+                const parsed = JSON.parse(joined.slice(jStart));
+                const normalized = {
+                  hardware: parsed.hardware,
+                  model_fit: parsed.model_fit || parsed.fit,
+                  install_spec: parsed.install_spec,
+                };
+                localHwInfo.set(normalized);
+                statusMsg.set(normalized.model_fit?.reason || "Hardware probe complete.");
+              } else {
+                errorMsg.set(`Probe failed (exit ${exitCode}): ${joined.slice(0, 220)}`);
+              }
+            } catch (e) {
+              errorMsg.set(`Probe parse error: ${formatSdkError(e)}`);
+            }
+            finish();
+          }
+        });
+      } catch (err) {
+        errorMsg.set(`Hardware detection failed: ${formatSdkError(err)}`);
+        finish();
+      }
+    }
+
+    function autoSetupLocalEngine(): void {
+      const dir = resolveInstallDir();
+      const boot = findBootstrapScript(dir);
+      if (!boot) {
+        errorMsg.set(`Cannot auto-setup: bootstrap.py not found in "${dir}". Paste your local-engine folder path in 'Local Engine Dir' first.`);
+        tray.update();
+        return;
+      }
+      if (dir !== prefsState.get().localInstallDir) updatePrefs({ localInstallDir: dir });
+      const p = prefsState.get();
+      const venvPy = findVenvPython(dir);
+      const py = venvPy ? { cmd: venvPy, preArgs: [] as string[] } : findSystemPython();
+      const args = [
+        ...py.preArgs, boot, "setup",
+        "--install-dir", dir,
+        "--embed-size", p.localEmbedSize,
+        "--embed-precision", p.localEmbedPrecision,
+        "--device", p.localDevice,
+        "--flavor", "auto",
+      ];
+      if (p.localRerankEnabled) args.push("--with-rerank");
+      localBusy.set(true); errorMsg.set("");
+      localSetupPct.set(3); localSetupStage.set("starting"); localSetupLog.set("Starting automatic environment setup...");
+      tray.update();
+
+      let lineBuf = "";
+      try {
+        const ac = $osExtra.asyncCmd(py.cmd, ...args);
+        ac.run((data, err, exitCode) => {
+          const chunk = decodeBytes(data) + decodeBytes(err);
+          if (chunk) {
+            lineBuf += chunk;
+            const lines = lineBuf.split(/\r?\n/);
+            lineBuf = lines.pop() || "";
+            for (const ln of lines) {
+              const t = ln.trim();
+              if (!t) continue;
+              if (t.startsWith("{") && t.endsWith("}")) {
+                try {
+                  const ev = JSON.parse(t);
+                  if (typeof ev.pct === "number") localSetupPct.set(ev.pct);
+                  if (ev.stage) localSetupStage.set(String(ev.stage));
+                  if (ev.msg) localSetupLog.set(String(ev.msg));
+                  if (ev.hardware && (ev.model_fit || ev.fit)) {
+                    localHwInfo.set({ hardware: ev.hardware, model_fit: ev.model_fit || ev.fit, install_spec: ev.install_spec });
+                  }
+                  tray.update();
+                  continue;
+                } catch {}
+              }
+              localSetupLog.set(t.slice(0, 180));
+            }
+          }
+          if (exitCode !== undefined) {
+            if (exitCode === 0) {
+              localSetupPct.set(100);
+              localSetupStage.set("done");
+              statusMsg.set("Environment & model installed! Click 'Start Server' to run locally.");
+              ctx.toast.success("AAR Local Engine is ready!");
+            } else {
+              errorMsg.set(`Auto-setup exited with code ${exitCode}: ${localSetupLog.get()}`);
+            }
+            localBusy.set(false);
+            tray.update();
+          }
+        });
+      } catch (err) {
+        errorMsg.set(`Auto-setup failed: ${formatSdkError(err)}`);
+        localBusy.set(false);
+        tray.update();
+      }
+    }
+
+    function startManagedLocalServer(): void {
+      if (localServerRunning.get() && localStatusInfo.get()) {
+        statusMsg.set("Local server is already online.");
+        tray.update();
+        return;
+      }
+      const dir = resolveInstallDir();
+      const venvPy = findVenvPython(dir);
+      const boot = findBootstrapScript(dir);
+      if (!venvPy || !boot) {
+        errorMsg.set("Environment not installed yet. Click 'Auto-Setup Env & Model' first.");
+        tray.update();
+        return;
+      }
+      const p = prefsState.get();
+      const port = parseLocalPort(localUrlInput.current || p.localServerUrl);
+      const args = [
+        boot, "serve",
+        "--install-dir", dir,
+        "--host", "127.0.0.1",
+        "--port", port,
+        "--model-backend", p.localModelBackend,
+        "--embed-size", p.localEmbedSize,
+        "--embed-precision", p.localEmbedPrecision,
+        "--embed-dim", String(p.localEmbedDim),
+        "--max-context-chars", String(p.localMaxContextChars),
+        "--vector-backend", p.localVectorBackend,
+        "--device", p.localDevice,
+        ...(p.localRerankEnabled ? ["--rerank"] : []),
+      ];
+      let ac: $os.AsyncCmd;
+      try {
+        ac = $osExtra.asyncCmd(venvPy, ...args);
+      } catch (err) {
+        errorMsg.set(`Failed to prepare server command: ${formatSdkError(err)}`);
+        tray.update();
+        return;
+      }
+      localServerProc = ac.getCommand();
+      localServerRunning.set(true);
+      errorMsg.set("");
+      localSetupStage.set("booting");
+      localSetupLog.set(`Launching ${venvPy}...`);
+      statusMsg.set(`Starting local engine on 127.0.0.1:${port}...`);
+      tray.update();
+
+      try {
+        ac.run((data, err, exitCode) => {
+          const outMsg = decodeBytes(data).trim();
+          const errMsg = decodeBytes(err).trim();
+          if (errMsg) localSetupLog.set(errMsg.slice(0, 180));
+          else if (outMsg) localSetupLog.set(outMsg.slice(0, 180));
+          if (exitCode !== undefined) {
+            localServerProc = null;
+            localServerRunning.set(false);
+            localStatusInfo.set(null);
+            if (exitCode !== 0) {
+              errorMsg.set(`Local server exited (${exitCode}): ${localSetupLog.get() || "no output"}`);
+            } else {
+              statusMsg.set("Local server stopped cleanly.");
+            }
+            tray.update();
+          }
+        });
+      } catch (err) {
+        localServerProc = null;
+        localServerRunning.set(false);
+        errorMsg.set(`Could not launch server: ${formatSdkError(err)}`);
+        tray.update();
+        return;
+      }
+
+      const checkOnline = (attempt: number) => {
+        if (!localServerRunning.get() && attempt > 0) return;
+        localSidecarCall("GET", "/local/status", undefined, 10).then(
+          (st) => {
+            localStatusInfo.set(st);
+            localServerRunning.set(true);
+            localSetupStage.set("online");
+            if (st?.models?.hardware) {
+              localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+            }
+            pushDiscoverPatch({ hasKey: true, badge: `Local · ${fmtNum(st?.store?.works_count || 0)} works` });
+            pushRecsPatch({ hasKey: true });
+            statusMsg.set(`Local server online (${st?.store?.vector_backend || "qdrant"}, ${st?.models?.model_fit?.recommended_device?.toUpperCase() || "AUTO"}).`);
+            void applyConfigToLocalServer();
+            tray.update();
+          },
+          () => {
+            if (attempt < 8 && localServerRunning.get()) {
+              ctx.setTimeout(() => checkOnline(attempt + 1), 1500);
+            } else if (localServerRunning.get() && !localStatusInfo.get()) {
+              errorMsg.set(`Server didn't respond on 127.0.0.1:${port}. Last log: ${localSetupLog.get()}`);
+              tray.update();
+            }
+          }
+        );
+      };
+      ctx.setTimeout(() => checkOnline(0), 1500);
+    }
+
+    function stopManagedLocalServer(): void {
+      localSidecarCall("POST", "/local/shutdown", {}).then(() => null, () => null).then(() => {
+        try {
+          localServerProc?.process?.kill();
+        } catch {}
+        localServerProc = null;
+        localServerRunning.set(false);
+        localStatusInfo.set(null);
+        statusMsg.set("Background server stopped & VRAM released.");
+        tray.update();
+      });
+    }
+
+    function resetLocalAiDefaults(): void {
+      const defaults: Partial<PluginPrefs> = {
+        localModelBackend: DEFAULT_PREFS.localModelBackend,
+        localEmbedSize: DEFAULT_PREFS.localEmbedSize,
+        localEmbedPrecision: DEFAULT_PREFS.localEmbedPrecision,
+        localEmbedDim: DEFAULT_PREFS.localEmbedDim,
+        localMaxContextChars: DEFAULT_PREFS.localMaxContextChars,
+        localMaxQueryChars: DEFAULT_PREFS.localMaxQueryChars,
+        localBatchSize: DEFAULT_PREFS.localBatchSize,
+        localIdleUnloadSeconds: DEFAULT_PREFS.localIdleUnloadSeconds,
+        localDefaultMode: DEFAULT_PREFS.localDefaultMode,
+        localDenseWeight: DEFAULT_PREFS.localDenseWeight,
+        localVectorBackend: DEFAULT_PREFS.localVectorBackend,
+        localRerankEnabled: DEFAULT_PREFS.localRerankEnabled,
+        localRerankSize: DEFAULT_PREFS.localRerankSize,
+        localRerankPrecision: DEFAULT_PREFS.localRerankPrecision,
+        localRerankTopK: DEFAULT_PREFS.localRerankTopK,
+        localDevice: DEFAULT_PREFS.localDevice,
+        localAutoGpuFallback: DEFAULT_PREFS.localAutoGpuFallback,
+      };
+      updatePrefs(defaults);
+      localSidecarCall("POST", "/local/config/reset", {}).then((r) => {
+        if (r) localStatusInfo.set(r);
+      }, () => null).then(() => {
+        statusMsg.set("Local AI settings reset to smart defaults.");
+        ctx.toast.success("AI settings reset to defaults.");
+        tray.update();
+      });
+    }
+
+    const onLocalCheck = ctx.eventHandler("aar-local-check", () => { void refreshLocalStatus(false); });
+    const onLocalSync = ctx.eventHandler("aar-local-sync", () => { void syncLibraryToLocalIndex(); });
+    const onLocalProbe = ctx.eventHandler("aar-local-probe", () => { void detectLocalHardware(); });
+    const onLocalSetup = ctx.eventHandler("aar-local-setup", () => { void autoSetupLocalEngine(); });
+    const onLocalStart = ctx.eventHandler("aar-local-start", () => { startManagedLocalServer(); });
+    const onLocalStop = ctx.eventHandler("aar-local-stop", () => { void stopManagedLocalServer(); });
+    const onLocalResetAi = ctx.eventHandler("aar-local-reset-ai", () => { void resetLocalAiDefaults(); });
+    const onLocalUnload = ctx.eventHandler("aar-local-unload", () => {
+      localSidecarCall("POST", "/local/unload", {}).then(
+        () => { statusMsg.set("Local model unloaded from RAM/VRAM."); return refreshLocalStatus(true); },
+        (err) => { errorMsg.set(formatSdkError(err)); tray.update(); }
+      );
+    });
+    const onLocalDownload = ctx.eventHandler("aar-local-dl", () => {
+      const p = prefsState.get();
+      localBusy.set(true); errorMsg.set(""); statusMsg.set(`Downloading Embed ${p.localEmbedSize}/${p.localEmbedPrecision}${p.localRerankEnabled ? " + Rerank" : ""}...`); tray.update();
+      localSidecarCall("POST", "/local/download", { kind: "embed", size: p.localEmbedSize, precision: p.localEmbedPrecision }, 600).then(
+        (r) => {
+          if (!p.localRerankEnabled) {
+            statusMsg.set(`Downloaded Embed ${r?.variant || p.localEmbedSize} to local cache.`);
+            return null;
+          }
+          return localSidecarCall("POST", "/local/download", { kind: "rerank", size: p.localRerankSize, precision: p.localRerankPrecision }, 600).then(
+            (rr) => { statusMsg.set(`Downloaded Embed ${r?.variant} + Rerank ${rr?.variant} to local cache.`); }
+          );
+        },
+        (err) => { errorMsg.set(`Model download failed: ${formatSdkError(err)}`); }
+      ).then(() => { localBusy.set(false); tray.update(); });
+    });
+    const onLocalClear = ctx.eventHandler("aar-local-clear", () => {
+      localSidecarCall("POST", "/local/clear", {}).then(
+        () => { statusMsg.set("Local index cleared."); return refreshLocalStatus(true); },
+        (err) => { errorMsg.set(formatSdkError(err)); tray.update(); }
+      );
+    });
+
     const onSubAccount = ctx.eventHandler("aar-sub-account", () => { settingsSubTab.set("account"); tray.update(); });
     const onSubModules = ctx.eventHandler("aar-sub-modules", () => { settingsSubTab.set("modules"); tray.update(); });
     const onSubSearch = ctx.eventHandler("aar-sub-search", () => { settingsSubTab.set("search"); tray.update(); });
@@ -1303,6 +1978,145 @@ export function registerUI(ctx: $ui.Context): void {
 
       let subBody: any[] = [];
       if (sub === "account") {
+        const modePicker = pillGroup("engine-mode", "Engine Mode (Official aarecords SDK)", [
+          { label: "Cloud API", value: "cloud" },
+          { label: "Local Offline", value: "local" },
+        ], p.engineMode, (v: EngineModeOption) => {
+          updatePrefs({ engineMode: v });
+          errorMsg.set("");
+          if (v === "local") {
+            const autoDir = resolveInstallDir();
+            if (autoDir && findBootstrapScript(autoDir) && autoDir !== prefsState.get().localInstallDir) {
+              updatePrefs({ localInstallDir: autoDir });
+            }
+            pushDiscoverPatch({ hasKey: true, badge: "Local Offline" });
+            pushRecsPatch({ hasKey: true });
+            void refreshLocalStatus(true);
+            if (autoDir && findBootstrapScript(autoDir) && !localHwInfo.get()) {
+              detectLocalHardware();
+            }
+          } else {
+            const hk = Boolean(getStoredApiKey());
+            pushDiscoverPatch({ hasKey: hk, badge: hk ? "Connected" : "Key Required" });
+            pushRecsPatch({ hasKey: hk });
+            if (hk) void refreshBalance(true);
+          }
+        });
+
+        if (p.engineMode === "local") {
+          const lst = localStatusInfo.get();
+          const hwPkg = localHwInfo.get() || (lst?.models?.hardware ? { hardware: lst.models.hardware, model_fit: lst.models.model_fit, install_spec: lst.models.install_spec } : null);
+          const fit = hwPkg?.model_fit || hwPkg?.fit;
+          const hw = hwPkg?.hardware;
+          const setupPct = localSetupPct.get();
+          const setupLogTxt = localSetupLog.get();
+          const fbReason = String(lst?.models?.fallback_reason || "");
+          const dimOpts = p.localEmbedSize === "4b"
+            ? [{ label: "1024", value: 1024 }, { label: "2560", value: 2560 }]
+            : [{ label: "512", value: 512 }, { label: "1024", value: 1024 }];
+          const hwCards: any[] = [];
+          if (hw) {
+            hwCards.push(
+              tray.div({
+                style: { padding: "8px 10px", borderRadius: "8px", backgroundColor: "#0c0c10", border: fit?.fits_gpu ? "1px solid rgba(52,211,153,0.28)" : "1px solid rgba(251,191,36,0.28)" },
+                items: [
+                  tray.stack({
+                    gap: 1, style: { gap: "3px" },
+                    items: [
+                      tray.text({ text: `GPU: ${fit?.gpu_name || "None"} (${fit?.available_vram_gb ?? 0} GB VRAM) · RAM: ${hw?.ram_gb ?? 0} GB · Free: ${hw?.disk_free_gb ?? 0} GB`, style: { fontSize: "10.5px", color: "#e4e4e7", fontWeight: "500" } }),
+                      tray.text({ text: `Decision: ${fit?.fits_gpu ? "GPU Ready (" + String(fit?.recommended_device || "").toUpperCase() + ")" : "CPU Fallback"} · Wheel: ${String(hwPkg?.install_spec?.flavor || "cpu").toUpperCase()}`, style: { fontSize: "10px", color: fit?.fits_gpu ? "#6ee7b7" : "#fcd34d" } }),
+                      ...(fit?.reason ? [tray.text({ text: String(fit.reason), style: { fontSize: "9.5px", color: "#9ca3af" } })] : []),
+                    ],
+                  }),
+                ],
+              })
+            );
+          }
+          if (fbReason) {
+            hwCards.push(tray.text({ text: `Auto-fallback active: ${fbReason}`, style: { fontSize: "10px", color: "#fcd34d" } }));
+          }
+          subBody = [
+            modePicker,
+            tray.div({
+              style: { padding: "10px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" },
+              items: [
+                tray.stack({
+                  gap: 2, style: { gap: "6px" },
+                  items: [
+                    tray.flex({
+                      direction: "row", style: { alignItems: "center", justifyContent: "space-between" },
+                      items: [
+                        tray.text({ text: lst ? `Online · ${fmtNum(lst?.store?.works_count || 0)} works` : (localServerRunning.get() ? "Starting Server..." : "Local Sidecar Offline"), style: { fontSize: "12px", fontWeight: "600", color: lst ? "#6ee7b7" : "#fcd34d" } }),
+                        tray.text({ text: lst?.models?.active_embed_backend || p.localVectorBackend.toUpperCase(), style: { fontSize: "10.5px", color: "#9ca3af" } }),
+                      ],
+                    }),
+                    ...(setupPct > 0 || setupLogTxt ? [
+                      tray.text({ text: `[${setupPct}% ${localSetupStage.get() || "setup"}] ${setupLogTxt}`, style: { fontSize: "9.5px", color: setupPct >= 100 ? "#6ee7b7" : "#a5b4fc", fontFamily: "ui-monospace, monospace" } }),
+                    ] : []),
+                  ],
+                }),
+              ],
+            }),
+            ...hwCards,
+            tray.div({ className: "aar-input", items: [tray.input({ label: "Local Engine Dir (venv + models stored here, away from C:)", placeholder: "e.g. O:\\aar-local or aar-seanime\\local-engine", fieldRef: localInstallDirInput })] }),
+            tray.flex({
+              direction: "row", style: { gap: "6px" },
+              items: [
+                tray.button({ label: "Detect GPU", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalProbe, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                tray.button({ label: "Auto-Setup Env & Model", size: "xs", intent: "primary", loading: localBusy.get(), onClick: onLocalSetup, style: { flex: "1.4", height: "28px", borderRadius: "7px" } }),
+              ],
+            }),
+            tray.flex({
+              direction: "row", style: { gap: "6px" },
+              items: [
+                localServerRunning.get() || Boolean(lst)
+                  ? tray.button({ label: "Stop Server", size: "xs", intent: "alert-subtle", onClick: onLocalStop, style: { flex: "1", height: "28px", borderRadius: "7px" } })
+                  : tray.button({ label: "Start Server", size: "xs", intent: "primary-subtle", onClick: onLocalStart, style: { flex: "1", height: "28px", borderRadius: "7px" } }),
+                tray.button({ label: "Download Model", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalDownload, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+              ],
+            }),
+            tray.div({ className: "aar-input", items: [tray.input({ label: "Local Sidecar URL", placeholder: "http://127.0.0.1:43220", fieldRef: localUrlInput })] }),
+            tray.flex({
+              direction: "row", style: { gap: "6px" },
+              items: [
+                tray.button({ label: "Check Status", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalCheck, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                tray.button({ label: "Sync AniList → Local", size: "xs", intent: "primary", loading: localBusy.get(), onClick: onLocalSync, style: { flex: "1", height: "28px", borderRadius: "7px" } }),
+              ],
+            }),
+            pillGroup("loc-mb", "AI Backend", [{ label: "Auto", value: "auto" }, { label: "Neural (AAR)", value: "aar_local" }, { label: "Instant Hash (0MB)", value: "lexical_hash" }], p.localModelBackend, (v) => { void applyConfigToLocalServer({ localModelBackend: v }); }),
+            pillGroup("loc-sz", "Embed Model Size (AAR-AnimeEmbed)", [{ label: "0.6B (Fast)", value: "0.6b" }, { label: "4B (6.5GB+ VRAM)", value: "4b" }], p.localEmbedSize, (v: "0.6b" | "4b") => {
+              const nextDim = v === "4b" ? (p.localEmbedDim === 2560 ? 2560 : 1024) : (p.localEmbedDim === 1024 ? 1024 : 512);
+              void applyConfigToLocalServer({ localEmbedSize: v, localEmbedDim: nextDim });
+            }),
+            pillGroup("loc-pr", "Embed Precision", [{ label: "FP16", value: "fp16" }, { label: "FP8", value: "fp8" }], p.localEmbedPrecision, (v) => { void applyConfigToLocalServer({ localEmbedPrecision: v }); }),
+            pillGroup("loc-dim", "Vector Dimension (Matryoshka)", dimOpts, p.localEmbedDim, (v) => { void applyConfigToLocalServer({ localEmbedDim: v }); }),
+            pillGroup("loc-ctx", "Context Length Limit (chars)", [{ label: "512", value: 512 }, { label: "1024", value: 1024 }, { label: "2048", value: 2048 }, { label: "4096", value: 4096 }], p.localMaxContextChars, (v) => { void applyConfigToLocalServer({ localMaxContextChars: v }); }),
+            pillGroup("loc-qctx", "Query Length Limit (chars)", [{ label: "192", value: 192 }, { label: "384", value: 384 }, { label: "768", value: 768 }], p.localMaxQueryChars, (v) => { void applyConfigToLocalServer({ localMaxQueryChars: v }); }),
+            pillGroup("loc-bs", "Batch Size", [{ label: "2", value: 2 }, { label: "4", value: 4 }, { label: "8", value: 8 }, { label: "16", value: 16 }, { label: "32", value: 32 }], p.localBatchSize, (v) => { void applyConfigToLocalServer({ localBatchSize: v }); }),
+            pillGroup("loc-idle", "Auto-Free VRAM When Idle", [{ label: "Off", value: 0 }, { label: "2m", value: 120 }, { label: "5m", value: 300 }, { label: "10m", value: 600 }, { label: "30m", value: 1800 }], p.localIdleUnloadSeconds, (v) => { void applyConfigToLocalServer({ localIdleUnloadSeconds: v }); }),
+            pillGroup("loc-mode", "Search Fusion Mode", [{ label: "Hybrid", value: "hybrid" }, { label: "Vector", value: "vector" }, { label: "Keyword", value: "keyword" }], p.localDefaultMode, (v) => { void applyConfigToLocalServer({ localDefaultMode: v }); }),
+            pillGroup("loc-dw", "Semantic / Keyword Weight", [{ label: "90/10", value: 0.9 }, { label: "72/28", value: 0.72 }, { label: "50/50", value: 0.5 }], p.localDenseWeight, (v) => { void applyConfigToLocalServer({ localDenseWeight: v }); }),
+            pillGroup("loc-vdb", "Local Vector DB", [{ label: "Qdrant (Embedded)", value: "qdrant" }, { label: "SQLite + FTS5", value: "sqlite" }], p.localVectorBackend, (v) => { void applyConfigToLocalServer({ localVectorBackend: v }); }),
+            ...(lst?.store?.fallback_reason ? [tray.text({ text: String(lst.store.fallback_reason), style: { fontSize: "9.5px", color: "#fcd34d" } })] : []),
+            pillGroup("loc-dev", "Device (AMD DirectML / NVIDIA CUDA / MPS / CPU)", [{ label: "Auto", value: "auto" }, { label: "CUDA", value: "cuda" }, { label: "AMD/DML", value: "dml" }, { label: "MPS", value: "mps" }, { label: "CPU", value: "cpu" }], p.localDevice, (v) => { void applyConfigToLocalServer({ localDevice: v }); }),
+            prefSwitch("loc-fb", "Auto-fallback to CPU if GPU VRAM insufficient or errors", p.localAutoGpuFallback, () => { void applyConfigToLocalServer({ localAutoGpuFallback: !p.localAutoGpuFallback }); }),
+            prefSwitch("loc-rr", "Enable Local Cross-Encoder Rerank", p.localRerankEnabled, () => { void applyConfigToLocalServer({ localRerankEnabled: !p.localRerankEnabled }); }),
+            ...(p.localRerankEnabled ? [
+              pillGroup("loc-rrsz", "Rerank Model Size", [{ label: "0.6B", value: "0.6b" }, { label: "4B", value: "4b" }], p.localRerankSize, (v) => { void applyConfigToLocalServer({ localRerankSize: v }); }),
+              pillGroup("loc-rrpr", "Rerank Precision", [{ label: "FP16", value: "fp16" }, { label: "FP8", value: "fp8" }], p.localRerankPrecision, (v) => { void applyConfigToLocalServer({ localRerankPrecision: v }); }),
+              pillGroup("loc-rrk", "Rerank Top-K", [{ label: "5", value: 5 }, { label: "10", value: 10 }, { label: "20", value: 20 }, { label: "40", value: 40 }], p.localRerankTopK, (v) => { void applyConfigToLocalServer({ localRerankTopK: v }); }),
+            ] : []),
+            tray.flex({
+              direction: "row", style: { gap: "6px", flexWrap: "wrap", justifyContent: "space-between", paddingTop: "6px", borderTop: "1px solid rgba(255,255,255,0.06)" },
+              items: [
+                tray.button({ label: "Free VRAM (Unload)", size: "xs", intent: "gray-subtle", onClick: onLocalUnload, style: { backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                tray.button({ label: "Reset AI Defaults", size: "xs", intent: "gray-subtle", onClick: onLocalResetAi, style: { backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                tray.button({ label: "Stop Server", size: "xs", intent: "alert-subtle", onClick: onLocalStop }),
+                tray.button({ label: "Clear Index", size: "xs", intent: "gray-subtle", style: { color: "#fda4af" }, onClick: onLocalClear }),
+              ],
+            }),
+          ];
+        } else {
         const balanceBlock: any[] = bal
           ? bal.quota_tracked === false
             ? [tray.div({ style: { padding: "11px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" }, items: [tray.flex({ direction: "row", style: { alignItems: "center", justifyContent: "space-between" }, items: [tray.text({ text: `${bal.tier_name || "Admin"} · Unlimited`, style: { fontSize: "12.5px", fontWeight: "600", color: "#6ee7b7" } }), tray.button({ label: "Refresh", size: "xs", intent: "gray-subtle", onClick: onRefreshBalance })] })] })]
@@ -1323,6 +2137,7 @@ export function registerUI(ctx: $ui.Context): void {
               ]
           : [];
         subBody = [
+          modePicker,
           ...balanceBlock,
           tray.div({ className: "aar-input", items: [tray.input({ label: "API Key", placeholder: "aar_live_...", fieldRef: apiKeyInput })] }),
           tray.flex({
@@ -1337,6 +2152,7 @@ export function registerUI(ctx: $ui.Context): void {
             items: [tray.flex({ direction: "row", style: { justifyContent: "space-between" }, items: [tray.anchor({ text: "Get free key", href: SIGNUP_URL, target: "_blank", style: { fontSize: "11px", color: "#a5b4fc", textDecoration: "none" } }), tray.anchor({ text: "Dashboard", href: DASHBOARD_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } }), tray.anchor({ text: "Plans & Pro+", href: PRICING_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } })] })],
           }),
         ];
+        }
       } else if (sub === "modules") {
         subBody = [
           tray.div({

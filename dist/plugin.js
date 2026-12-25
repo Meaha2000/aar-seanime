@@ -2,9 +2,38 @@ function init() {
   $ui.register(function (ctx) {
 var __AAR_PLUGIN__ = (() => {
   var __defProp = Object.defineProperty;
+  var __defProps = Object.defineProperties;
   var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
+  var __getOwnPropDescs = Object.getOwnPropertyDescriptors;
   var __getOwnPropNames = Object.getOwnPropertyNames;
+  var __getOwnPropSymbols = Object.getOwnPropertySymbols;
   var __hasOwnProp = Object.prototype.hasOwnProperty;
+  var __propIsEnum = Object.prototype.propertyIsEnumerable;
+  var __defNormalProp = (obj, key, value) => key in obj ? __defProp(obj, key, { enumerable: true, configurable: true, writable: true, value }) : obj[key] = value;
+  var __spreadValues = (a, b) => {
+    for (var prop in b || (b = {}))
+      if (__hasOwnProp.call(b, prop))
+        __defNormalProp(a, prop, b[prop]);
+    if (__getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(b)) {
+        if (__propIsEnum.call(b, prop))
+          __defNormalProp(a, prop, b[prop]);
+      }
+    return a;
+  };
+  var __spreadProps = (a, b) => __defProps(a, __getOwnPropDescs(b));
+  var __objRest = (source, exclude) => {
+    var target = {};
+    for (var prop in source)
+      if (__hasOwnProp.call(source, prop) && exclude.indexOf(prop) < 0)
+        target[prop] = source[prop];
+    if (source != null && __getOwnPropSymbols)
+      for (var prop of __getOwnPropSymbols(source)) {
+        if (exclude.indexOf(prop) < 0 && __propIsEnum.call(source, prop))
+          target[prop] = source[prop];
+      }
+    return target;
+  };
   var __export = (target, all) => {
     for (var name in all)
       __defProp(target, name, { get: all[name], enumerable: true });
@@ -18,6 +47,26 @@ var __AAR_PLUGIN__ = (() => {
     return to;
   };
   var __toCommonJS = (mod) => __copyProps(__defProp({}, "__esModule", { value: true }), mod);
+  var __async = (__this, __arguments, generator) => {
+    return new Promise((resolve, reject) => {
+      var fulfilled = (value) => {
+        try {
+          step(generator.next(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var rejected = (value) => {
+        try {
+          step(generator.throw(value));
+        } catch (e) {
+          reject(e);
+        }
+      };
+      var step = (x) => x.done ? resolve(x.value) : Promise.resolve(x.value).then(fulfilled, rejected);
+      step((generator = generator.apply(__this, __arguments)).next());
+    });
+  };
 
   // src/plugin.ts
   var plugin_exports = {};
@@ -26,7 +75,7 @@ var __AAR_PLUGIN__ = (() => {
     registerUI: () => registerUI
   });
 
-  // aar-node-fs:O:\New folder (4)\New folder (37)\New folder (831)\aar-seanime\node_modules\aarecords\dist\index.js
+  // aar-node-fs:node_modules\aarecords\dist\index.js
   var AARError = class extends Error {
     constructor(message, { statusCode = null, payload = null, headers = {} } = {}) {
       super(message);
@@ -121,51 +170,53 @@ var __AAR_PLUGIN__ = (() => {
       this.timeoutMs = (_b = options.timeoutMs) != null ? _b : 3e4;
       this.maxRetries = Math.max(0, Number(options.maxRetries || 0));
       this.retryBackoffMs = Number(options.retryBackoffMs || 500);
-      this.defaultHeaders = { ...options.defaultHeaders || {} };
+      this.defaultHeaders = __spreadValues({}, options.defaultHeaders || {});
       this._fetch = options.fetch || globalThis.fetch;
       if (typeof this._fetch !== "function") {
         throw new Error("AARClient requires global fetch (Node 18+, browser, Deno, Bun, or pass options.fetch).");
       }
       this.lastHeaders = {};
     }
-    async _request(method, path, { params, body, headers } = {}) {
-      const qs = params ? cleanParams(params) : "";
-      const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
-      const reqHeaders = { Accept: "application/json", ...this.defaultHeaders, ...headers };
-      if (this.apiKey) reqHeaders["X-API-Key"] = this.apiKey;
-      const init2 = { method, headers: reqHeaders };
-      if (body !== void 0) {
-        reqHeaders["Content-Type"] = "application/json";
-        init2.body = JSON.stringify(cleanBody(body));
-      }
-      const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
-      let timer = null;
-      if (controller && this.timeoutMs > 0) {
-        init2.signal = controller.signal;
-        timer = setTimeout(() => controller.abort(), this.timeoutMs);
-      }
-      try {
-        const resp = await this._fetch(url, init2);
-        const respHeaders = {};
-        resp.headers.forEach((v, k) => {
-          respHeaders[k] = v;
-        });
-        this.lastHeaders = respHeaders;
-        const text = await resp.text();
-        let payload;
-        try {
-          payload = text ? JSON.parse(text) : {};
-        } catch {
-          payload = text;
+    _request(_0, _1) {
+      return __async(this, arguments, function* (method, path, { params, body, headers } = {}) {
+        const qs = params ? cleanParams(params) : "";
+        const url = `${this.baseUrl}${path}${qs ? `?${qs}` : ""}`;
+        const reqHeaders = __spreadValues(__spreadValues({ Accept: "application/json" }, this.defaultHeaders), headers);
+        if (this.apiKey) reqHeaders["X-API-Key"] = this.apiKey;
+        const init2 = { method, headers: reqHeaders };
+        if (body !== void 0) {
+          reqHeaders["Content-Type"] = "application/json";
+          init2.body = JSON.stringify(cleanBody(body));
         }
-        throwForStatus(resp.status, payload, respHeaders);
-        return payload;
-      } catch (err) {
-        if (err instanceof AARError) throw err;
-        throw new AARError(err && err.message ? err.message : String(err));
-      } finally {
-        if (timer) clearTimeout(timer);
-      }
+        const controller = typeof AbortController !== "undefined" ? new AbortController() : null;
+        let timer = null;
+        if (controller && this.timeoutMs > 0) {
+          init2.signal = controller.signal;
+          timer = setTimeout(() => controller.abort(), this.timeoutMs);
+        }
+        try {
+          const resp = yield this._fetch(url, init2);
+          const respHeaders = {};
+          resp.headers.forEach((v, k) => {
+            respHeaders[k] = v;
+          });
+          this.lastHeaders = respHeaders;
+          const text = yield resp.text();
+          let payload;
+          try {
+            payload = text ? JSON.parse(text) : {};
+          } catch (e) {
+            payload = text;
+          }
+          throwForStatus(resp.status, payload, respHeaders);
+          return payload;
+        } catch (err) {
+          if (err instanceof AARError) throw err;
+          throw new AARError(err && err.message ? err.message : String(err));
+        } finally {
+          if (timer) clearTimeout(timer);
+        }
+      });
     }
     request(method, path, options = {}) {
       return this._request(method, path, options);
@@ -184,45 +235,45 @@ var __AAR_PLUGIN__ = (() => {
       return this._request("GET", "/v2/stats");
     }
     search(query, options = {}) {
-      return this._request("GET", "/v2/search", { params: { q: query, ...options } });
+      return this._request("GET", "/v2/search", { params: __spreadValues({ q: query }, options) });
     }
     ask(question, options = {}) {
-      const { catalog, ...rest } = options;
+      const _a = options, { catalog } = _a, rest = __objRest(_a, ["catalog"]);
       return this._request("POST", "/v2/ask", {
-        body: { question, ...catalog ? { scope: catalog } : {}, ...rest }
+        body: __spreadValues(__spreadValues({ question }, catalog ? { scope: catalog } : {}), rest)
       });
     }
     recommend(seedWorkIds, options = {}) {
       return this._request("POST", "/v2/recommend", {
-        body: { seed_work_ids: seedWorkIds, ...options }
+        body: __spreadValues({ seed_work_ids: seedWorkIds }, options)
       });
     }
     recommendById(workId, options = {}) {
       return this._request("GET", `/v2/recommend/${encodeURIComponent(workId)}`, { params: options });
     }
     autocomplete(query, options = {}) {
-      return this._request("GET", "/v2/autocomplete", { params: { q: query, ...options } });
+      return this._request("GET", "/v2/autocomplete", { params: __spreadValues({ q: query }, options) });
     }
     autocompleteCharacters(query = "", options = {}) {
-      return this._request("GET", "/autocomplete/characters", { params: { q: query, ...options } });
+      return this._request("GET", "/autocomplete/characters", { params: __spreadValues({ q: query }, options) });
     }
     resolve(name, options = {}) {
-      return this._request("GET", "/v2/resolve", { params: { name, ...options } });
+      return this._request("GET", "/v2/resolve", { params: __spreadValues({ name }, options) });
     }
     resolveBatch(ids, options = {}) {
-      return this._request("POST", "/v2/resolve", { body: { ids, ...options } });
+      return this._request("POST", "/v2/resolve", { body: __spreadValues({ ids }, options) });
     }
     advancedSearch(query, options = {}) {
-      return this._request("GET", "/advanced-search", { params: { q: query, granularity: "scene", ...options } });
+      return this._request("GET", "/advanced-search", { params: __spreadValues({ q: query, granularity: "scene" }, options) });
     }
     advancedRecommend(body = {}) {
       return this._request("POST", "/advanced-recommend", { body });
     }
     loreAsk(query, options = {}) {
-      return this._request("POST", "/lore_ask", { body: { query, ...options } });
+      return this._request("POST", "/lore_ask", { body: __spreadValues({ query }, options) });
     }
     characterSearch(query, options = {}) {
-      return this._request("POST", "/character/search", { body: { q: query, ...options } });
+      return this._request("POST", "/character/search", { body: __spreadValues({ q: query }, options) });
     }
     characterSimilar(malId, options = {}) {
       return this._request("GET", `/character/${encodeURIComponent(malId)}/similar`, { params: options });
@@ -235,7 +286,7 @@ var __AAR_PLUGIN__ = (() => {
     }
     importList(username, options = {}) {
       return this._request("GET", "/utility/import-list", {
-        params: { source: "mal", media_type: "anime", ...options, username }
+        params: __spreadProps(__spreadValues({ source: "mal", media_type: "anime" }, options), { username })
       });
     }
   };
@@ -957,36 +1008,36 @@ function applyTheme(theme) {
       }
     };
     const checkNow = (force = false) => {
-      void (async () => {
+      void (() => __async(null, null, function* () {
         try {
-          const cur = await ctx.dom.queryOne(
+          const cur = yield ctx.dom.queryOne(
             '[data-discover-page-header-tabs-inner-container] [data-current="true"], [data-discover-page-header-tabs-container] [aria-current="page"]'
           );
           if (cur) {
-            const tab = parseTab(await cur.getText() || "");
+            const tab = parseTab((yield cur.getText()) || "");
             if (tab) emit(tab, force);
           }
-        } catch {
+        } catch (e) {
         }
-      })();
+      }))();
     };
     try {
       const [stop] = ctx.dom.observe(
         '[data-discover-page-header-tabs-inner-container] [data-current="true"]',
         (els) => {
           if (!els || els.length === 0) return;
-          void (async () => {
+          void (() => __async(null, null, function* () {
             try {
-              const tab = parseTab(await els[0].getText() || "");
+              const tab = parseTab((yield els[0].getText()) || "");
               if (tab) emit(tab);
-            } catch {
+            } catch (e) {
             }
-          })();
+          }))();
         },
         { withInnerHTML: false }
       );
       stops.push(stop);
-    } catch {
+    } catch (e) {
     }
     try {
       const [stopTabs] = ctx.dom.observe(
@@ -1005,7 +1056,7 @@ function applyTheme(theme) {
         { withInnerHTML: false }
       );
       stops.push(stopTabs);
-    } catch {
+    } catch (e) {
     }
     return {
       checkNow: () => {
@@ -1017,7 +1068,7 @@ function applyTheme(theme) {
         for (const s of stops) {
           try {
             s();
-          } catch {
+          } catch (e) {
           }
         }
       }
@@ -1038,59 +1089,61 @@ function applyTheme(theme) {
           { margin: "180px" }
         );
         stops.push(stop);
-      } catch {
+      } catch (e) {
       }
     }
     return () => {
       for (const s of stops) {
         try {
           s();
-        } catch {
+        } catch (e) {
         }
       }
     };
   }
-  async function scrollToAnimePageBottom(ctx) {
-    try {
-      const html = await ctx.dom.queryOne("html");
-      if (html) {
-        const prevBehavior = await html.getStyle("scroll-behavior") || "";
-        html.setStyle("scroll-behavior", "smooth");
-        const sh = Number(await html.getProperty("scrollHeight") || 0);
-        const ch = Number(await html.getProperty("clientHeight") || 0);
-        if (sh > 0) {
-          const target = ch > 0 ? Math.max(0, sh - ch) : sh;
-          html.setProperty("scrollTop", target);
-        }
-        ctx.setTimeout(() => {
-          try {
-            if (prevBehavior) html.setStyle("scroll-behavior", prevBehavior);
-            else html.removeStyle("scroll-behavior");
-          } catch {
+  function scrollToAnimePageBottom(ctx) {
+    return __async(this, null, function* () {
+      try {
+        const html = yield ctx.dom.queryOne("html");
+        if (html) {
+          const prevBehavior = (yield html.getStyle("scroll-behavior")) || "";
+          html.setStyle("scroll-behavior", "smooth");
+          const sh = Number((yield html.getProperty("scrollHeight")) || 0);
+          const ch = Number((yield html.getProperty("clientHeight")) || 0);
+          if (sh > 0) {
+            const target = ch > 0 ? Math.max(0, sh - ch) : sh;
+            html.setProperty("scrollTop", target);
           }
-        }, 650);
+          ctx.setTimeout(() => {
+            try {
+              if (prevBehavior) html.setStyle("scroll-behavior", prevBehavior);
+              else html.removeStyle("scroll-behavior");
+            } catch (e) {
+            }
+          }, 650);
+        }
+      } catch (e) {
       }
-    } catch {
-    }
+    });
   }
   function attachNativeRecsController(ctx, shouldHideNative) {
     const stops = [];
-    const applyToContainer = async (selector) => {
+    const applyToContainer = (selector) => __async(null, null, function* () {
       try {
-        const container = await ctx.dom.queryOne(selector);
+        const container = yield ctx.dom.queryOne(selector);
         if (!container) return;
-        const headings = await container.query("h2");
+        const headings = yield container.query("h2");
         for (let i = 0; i < headings.length; i++) {
           const h = headings[i];
-          const txt = String(await h.getText() || "").trim().toLowerCase();
+          const txt = String((yield h.getText()) || "").trim().toLowerCase();
           if (txt !== "recommendations") continue;
-          const parent = await h.getParent();
+          const parent = yield h.getParent();
           if (!parent) continue;
-          const children = await parent.getChildren();
+          const children = yield parent.getChildren();
           const hide = shouldHideNative();
           let targetIdx = -1;
           for (let j = 0; j < children.length; j++) {
-            const ct = String(await children[j].getText() || "").trim().toLowerCase();
+            const ct = String((yield children[j].getText()) || "").trim().toLowerCase();
             if (ct === "recommendations") {
               targetIdx = j;
               break;
@@ -1106,9 +1159,9 @@ function applyTheme(theme) {
             }
           }
         }
-      } catch {
+      } catch (e) {
       }
-    };
+    });
     const apply = () => {
       void applyToContainer("[data-anime-entry-page-content]");
       void applyToContainer("[data-manga-entry-page-content-container]");
@@ -1122,7 +1175,7 @@ function applyTheme(theme) {
           apply();
         }, { withInnerHTML: false });
         stops.push(stop);
-      } catch {
+      } catch (e) {
       }
     }
     return {
@@ -1131,7 +1184,7 @@ function applyTheme(theme) {
         for (const s of stops) {
           try {
             s();
-          } catch {
+          } catch (e) {
           }
         }
       }
@@ -1149,70 +1202,74 @@ function applyTheme(theme) {
     let lastStatus = "";
     let lastErr = false;
     let savedSession = null;
-    async function readFiltersFromSidebar() {
-      const snap = { query: "" };
-      try {
-        const inp = titleInput || await ctx.dom.queryOne('input[placeholder="Title"]');
-        if (inp) snap.query = String(await inp.getProperty("value") || "").trim();
-      } catch {
-      }
-      try {
-        const selects = await ctx.dom.query("[data-advanced-search-options-content] select, select");
-        for (let i = 0; i < selects.length; i++) {
-          const val = String(await selects[i].getProperty("value") || "").toLowerCase();
-          if (val === "anime" || val === "manga") {
-            snap.mediaType = val;
-            break;
-          }
+    function readFiltersFromSidebar() {
+      return __async(this, null, function* () {
+        const snap = { query: "" };
+        try {
+          const inp = titleInput || (yield ctx.dom.queryOne('input[placeholder="Title"]'));
+          if (inp) snap.query = String((yield inp.getProperty("value")) || "").trim();
+        } catch (e) {
         }
-      } catch {
-      }
-      try {
-        const switches = await ctx.dom.query('button[role="switch"], input[type="checkbox"]');
-        for (let i = 0; i < switches.length; i++) {
-          const el = switches[i];
-          const parent = await el.getParent();
-          const txt = String(await (parent == null ? void 0 : parent.getText()) || "").toLowerCase();
-          if (txt.includes("adult")) {
-            const checked = await el.getAttribute("aria-checked") === "true" || await el.getAttribute("data-state") === "checked" || String(await el.getProperty("checked")) === "true";
-            snap.adult = checked;
-            break;
+        try {
+          const selects = yield ctx.dom.query("[data-advanced-search-options-content] select, select");
+          for (let i = 0; i < selects.length; i++) {
+            const val = String((yield selects[i].getProperty("value")) || "").toLowerCase();
+            if (val === "anime" || val === "manga") {
+              snap.mediaType = val;
+              break;
+            }
           }
+        } catch (e) {
         }
-      } catch {
-      }
-      try {
-        const scoreEl = await ctx.dom.queryOne("[data-advanced-search-options-score]");
-        if (scoreEl) {
-          const m = String(await scoreEl.getText() || "").trim().match(/(\d+(?:\.\d+)?)/);
-          if (m) {
-            const n = Number(m[1]);
-            if (Number.isFinite(n) && n > 0) snap.minScore = n > 10 ? n / 10 : n;
+        try {
+          const switches = yield ctx.dom.query('button[role="switch"], input[type="checkbox"]');
+          for (let i = 0; i < switches.length; i++) {
+            const el = switches[i];
+            const parent = yield el.getParent();
+            const txt = String((yield parent == null ? void 0 : parent.getText()) || "").toLowerCase();
+            if (txt.includes("adult")) {
+              const checked = (yield el.getAttribute("aria-checked")) === "true" || (yield el.getAttribute("data-state")) === "checked" || String(yield el.getProperty("checked")) === "true";
+              snap.adult = checked;
+              break;
+            }
           }
+        } catch (e) {
         }
-      } catch {
-      }
-      return snap;
+        try {
+          const scoreEl = yield ctx.dom.queryOne("[data-advanced-search-options-score]");
+          if (scoreEl) {
+            const m = String((yield scoreEl.getText()) || "").trim().match(/(\d+(?:\.\d+)?)/);
+            if (m) {
+              const n = Number(m[1]);
+              if (Number.isFinite(n) && n > 0) snap.minScore = n > 10 ? n / 10 : n;
+            }
+          }
+        } catch (e) {
+        }
+        return snap;
+      });
     }
-    async function setNativeVisible(show) {
-      try {
-        const list = listContainer || await ctx.dom.queryOne("[data-search-page-list]");
-        if (list) {
-          const children = await list.getChildren();
-          for (let i = 0; i < children.length; i++) {
-            const role = await children[i].getDataAttribute("aarRole");
-            if (role === "search-mode-bar" || role === "search-results-grid") continue;
-            if (show) children[i].removeStyle("display");
-            else children[i].setStyle("display", "none");
+    function setNativeVisible(show) {
+      return __async(this, null, function* () {
+        try {
+          const list = listContainer || (yield ctx.dom.queryOne("[data-search-page-list]"));
+          if (list) {
+            const children = yield list.getChildren();
+            for (let i = 0; i < children.length; i++) {
+              const role = yield children[i].getDataAttribute("aarRole");
+              if (role === "search-mode-bar" || role === "search-results-grid") continue;
+              if (show) children[i].removeStyle("display");
+              else children[i].setStyle("display", "none");
+            }
           }
+          const lm = yield ctx.dom.queryOne("[data-advanced-search-list-load-more-container]");
+          if (lm) {
+            if (show) lm.removeStyle("display");
+            else lm.setStyle("display", "none");
+          }
+        } catch (e) {
         }
-        const lm = await ctx.dom.queryOne("[data-advanced-search-list-load-more-container]");
-        if (lm) {
-          if (show) lm.removeStyle("display");
-          else lm.setStyle("display", "none");
-        }
-      } catch {
-      }
+      });
     }
     function renderBarHtml(activeMode, statusText, isErr) {
       const acc = cb.getAccentColor();
@@ -1290,197 +1347,207 @@ function applyTheme(theme) {
       }).join("");
       return `<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px;width:100%;padding-bottom:24px;">${cards}</div>`;
     }
-    async function bindBarEvents() {
-      if (!injectedBar) return;
-      const bNorm = await injectedBar.queryOne('[data-aar-btn="normal"]');
-      const bSem = await injectedBar.queryOne('[data-aar-btn="semantic"]');
-      const bScenes = await injectedBar.queryOne('[data-aar-btn="scenes"]');
-      const bRun = await injectedBar.queryOne('[data-aar-btn="run"]');
-      if (bNorm) {
-        bNorm.addEventListener("click", () => {
-          mode = "normal";
-          lastStatus = "";
-          lastErr = false;
-          savedSession = null;
-          void setNativeVisible(true);
-          if (injectedGrid) injectedGrid.setStyle("display", "none");
-          injectedBar == null ? void 0 : injectedBar.setInnerHTML(renderBarHtml("normal", "", false));
-          void bindBarEvents();
-        });
-      }
-      if (bSem) {
-        bSem.addEventListener("click", () => {
-          if (!cb.hasKey()) {
-            cb.onRequireKey();
-            return;
-          }
-          mode = "semantic";
-          void runInlineSearch();
-        });
-      }
-      if (bScenes) {
-        bScenes.addEventListener("click", () => {
-          if (!cb.hasKey()) {
-            cb.onRequireKey();
-            return;
-          }
-          mode = "scenes";
-          void runInlineSearch();
-        });
-      }
-      if (bRun) {
-        bRun.addEventListener("click", () => {
-          void runInlineSearch();
-        });
-      }
-    }
-    async function bindResultCards() {
-      if (!injectedGrid) return;
-      const cards = await injectedGrid.query("[data-aar-aid]");
-      for (let i = 0; i < cards.length; i++) {
-        const card = cards[i];
-        const aid = Number(await card.getAttribute("data-aar-aid") || 0);
-        const tp = String(await card.getAttribute("data-aar-type") || "");
-        if (aid > 0) {
-          card.addEventListener("click", () => cb.onOpenEntry(aid, tp));
+    function bindBarEvents() {
+      return __async(this, null, function* () {
+        if (!injectedBar) return;
+        const bNorm = yield injectedBar.queryOne('[data-aar-btn="normal"]');
+        const bSem = yield injectedBar.queryOne('[data-aar-btn="semantic"]');
+        const bScenes = yield injectedBar.queryOne('[data-aar-btn="scenes"]');
+        const bRun = yield injectedBar.queryOne('[data-aar-btn="run"]');
+        if (bNorm) {
+          bNorm.addEventListener("click", () => {
+            mode = "normal";
+            lastStatus = "";
+            lastErr = false;
+            savedSession = null;
+            void setNativeVisible(true);
+            if (injectedGrid) injectedGrid.setStyle("display", "none");
+            injectedBar == null ? void 0 : injectedBar.setInnerHTML(renderBarHtml("normal", "", false));
+            void bindBarEvents();
+          });
         }
-      }
+        if (bSem) {
+          bSem.addEventListener("click", () => {
+            if (!cb.hasKey()) {
+              cb.onRequireKey();
+              return;
+            }
+            mode = "semantic";
+            void runInlineSearch();
+          });
+        }
+        if (bScenes) {
+          bScenes.addEventListener("click", () => {
+            if (!cb.hasKey()) {
+              cb.onRequireKey();
+              return;
+            }
+            mode = "scenes";
+            void runInlineSearch();
+          });
+        }
+        if (bRun) {
+          bRun.addEventListener("click", () => {
+            void runInlineSearch();
+          });
+        }
+      });
     }
-    async function runInlineSearch() {
-      if (!injectedBar || !injectedGrid || mode === "normal") return;
-      const runMode = mode;
-      const filters = await readFiltersFromSidebar();
-      void setNativeVisible(false);
-      injectedGrid.setStyle("display", "block");
-      if (!filters.query) {
-        lastStatus = runMode === "scenes" ? "Describe a scene in Title on the left" : "Type a description in Title on the left";
+    function bindResultCards() {
+      return __async(this, null, function* () {
+        if (!injectedGrid) return;
+        const cards = yield injectedGrid.query("[data-aar-aid]");
+        for (let i = 0; i < cards.length; i++) {
+          const card = cards[i];
+          const aid = Number((yield card.getAttribute("data-aar-aid")) || 0);
+          const tp = String((yield card.getAttribute("data-aar-type")) || "");
+          if (aid > 0) {
+            card.addEventListener("click", () => cb.onOpenEntry(aid, tp));
+          }
+        }
+      });
+    }
+    function runInlineSearch() {
+      return __async(this, null, function* () {
+        if (!injectedBar || !injectedGrid || mode === "normal") return;
+        const runMode = mode;
+        const filters = yield readFiltersFromSidebar();
+        void setNativeVisible(false);
+        injectedGrid.setStyle("display", "block");
+        if (!filters.query) {
+          lastStatus = runMode === "scenes" ? "Describe a scene in Title on the left" : "Type a description in Title on the left";
+          lastErr = false;
+          injectedBar.setInnerHTML(renderBarHtml(runMode, lastStatus, false));
+          injectedGrid.setInnerHTML(runMode === "scenes" ? renderScenesGridHtml([]) : renderPosterGridHtml([]));
+          yield bindBarEvents();
+          return;
+        }
+        lastStatus = runMode === "scenes" ? "Searching 834k+ scenes..." : "Searching semantically...";
         lastErr = false;
         injectedBar.setInnerHTML(renderBarHtml(runMode, lastStatus, false));
-        injectedGrid.setInnerHTML(runMode === "scenes" ? renderScenesGridHtml([]) : renderPosterGridHtml([]));
-        await bindBarEvents();
-        return;
-      }
-      lastStatus = runMode === "scenes" ? "Searching 834k+ scenes..." : "Searching semantically...";
-      lastErr = false;
-      injectedBar.setInnerHTML(renderBarHtml(runMode, lastStatus, false));
-      injectedGrid.setInnerHTML(`<div style="padding:18px;color:#9ca3af;font-size:13px;">Querying Anime Akashic Records...</div>`);
-      await bindBarEvents();
-      const resp = runMode === "scenes" ? await cb.onRunScenes(filters.query) : await cb.onRunSemantic(filters);
-      if (mode !== runMode) return;
-      if (resp.error) {
-        lastStatus = resp.error;
-        lastErr = true;
-        savedSession = { mode: runMode, query: filters.query, items: [], status: resp.error, isErr: true };
-        injectedBar.setInnerHTML(renderBarHtml(runMode, resp.error, true));
-        injectedGrid.setInnerHTML("");
-      } else {
-        lastStatus = resp.status || `${resp.items.length} matches`;
-        lastErr = false;
-        savedSession = { mode: runMode, query: filters.query, items: resp.items, status: lastStatus, isErr: false };
-        injectedBar.setInnerHTML(renderBarHtml(runMode, lastStatus, false));
-        injectedGrid.setInnerHTML(
-          runMode === "scenes" ? renderScenesGridHtml(resp.items) : renderPosterGridHtml(resp.items)
-        );
-        await bindResultCards();
-      }
-      await bindBarEvents();
+        injectedGrid.setInnerHTML(`<div style="padding:18px;color:#9ca3af;font-size:13px;">Querying Anime Akashic Records...</div>`);
+        yield bindBarEvents();
+        const resp = runMode === "scenes" ? yield cb.onRunScenes(filters.query) : yield cb.onRunSemantic(filters);
+        if (mode !== runMode) return;
+        if (resp.error) {
+          lastStatus = resp.error;
+          lastErr = true;
+          savedSession = { mode: runMode, query: filters.query, items: [], status: resp.error, isErr: true };
+          injectedBar.setInnerHTML(renderBarHtml(runMode, resp.error, true));
+          injectedGrid.setInnerHTML("");
+        } else {
+          lastStatus = resp.status || `${resp.items.length} matches`;
+          lastErr = false;
+          savedSession = { mode: runMode, query: filters.query, items: resp.items, status: lastStatus, isErr: false };
+          injectedBar.setInnerHTML(renderBarHtml(runMode, lastStatus, false));
+          injectedGrid.setInnerHTML(
+            runMode === "scenes" ? renderScenesGridHtml(resp.items) : renderPosterGridHtml(resp.items)
+          );
+          yield bindResultCards();
+        }
+        yield bindBarEvents();
+      });
     }
     function teardown() {
       try {
         void setNativeVisible(true);
         injectedBar == null ? void 0 : injectedBar.remove();
         injectedGrid == null ? void 0 : injectedGrid.remove();
-      } catch {
+      } catch (e) {
       }
       injectedBar = null;
       injectedGrid = null;
       mode = "normal";
     }
-    async function restoreSavedSessionIfAny() {
-      if (!savedSession || savedSession.mode === "normal" || !injectedBar || !injectedGrid) return;
-      mode = savedSession.mode;
-      lastStatus = savedSession.status;
-      lastErr = savedSession.isErr;
-      try {
-        if (titleInput && savedSession.query) {
-          titleInput.setProperty("value", savedSession.query);
+    function restoreSavedSessionIfAny() {
+      return __async(this, null, function* () {
+        if (!savedSession || savedSession.mode === "normal" || !injectedBar || !injectedGrid) return;
+        mode = savedSession.mode;
+        lastStatus = savedSession.status;
+        lastErr = savedSession.isErr;
+        try {
+          if (titleInput && savedSession.query) {
+            titleInput.setProperty("value", savedSession.query);
+          }
+        } catch (e) {
         }
-      } catch {
-      }
-      await setNativeVisible(false);
-      injectedGrid.setStyle("display", "block");
-      injectedBar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
-      injectedGrid.setInnerHTML(
-        mode === "scenes" ? renderScenesGridHtml(savedSession.items) : renderPosterGridHtml(savedSession.items)
-      );
-      await bindResultCards();
-      await bindBarEvents();
+        yield setNativeVisible(false);
+        injectedGrid.setStyle("display", "block");
+        injectedBar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
+        injectedGrid.setInnerHTML(
+          mode === "scenes" ? renderScenesGridHtml(savedSession.items) : renderPosterGridHtml(savedSession.items)
+        );
+        yield bindResultCards();
+        yield bindBarEvents();
+      });
     }
-    async function tryMountSearchPage() {
-      if (normPath(currentPath) !== "/search") return;
-      if (!cb.isEnabled()) {
-        teardown();
-        return;
-      }
-      if (mounting) return;
-      mounting = true;
-      try {
-        const list = await ctx.dom.queryOne("[data-search-page-list]");
-        if (!list) {
-          barMountAttempts++;
-          if (barMountAttempts < 18) {
-            ctx.setTimeout(() => {
-              void tryMountSearchPage();
-            }, 220);
-          }
+    function tryMountSearchPage() {
+      return __async(this, null, function* () {
+        if (normPath(currentPath) !== "/search") return;
+        if (!cb.isEnabled()) {
+          teardown();
           return;
         }
-        listContainer = list;
-        const existingBar = await ctx.dom.queryOne('[data-aar-role="search-mode-bar"]');
-        if (existingBar) {
-          injectedBar = existingBar;
-          injectedGrid = await ctx.dom.queryOne('[data-aar-role="search-results-grid"]');
-          if (savedSession && savedSession.mode !== "normal" && mode === "normal") {
-            await restoreSavedSessionIfAny();
-          } else {
-            injectedBar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
-            await bindBarEvents();
-          }
-          return;
-        }
-        titleInput = await ctx.dom.queryOne('input[placeholder="Title"]');
-        if (titleInput) {
-          titleInput.addEventListener("keydown", (ev) => {
-            if (mode !== "normal" && (ev == null ? void 0 : ev.key) === "Enter") {
-              void runInlineSearch();
+        if (mounting) return;
+        mounting = true;
+        try {
+          const list = yield ctx.dom.queryOne("[data-search-page-list]");
+          if (!list) {
+            barMountAttempts++;
+            if (barMountAttempts < 18) {
+              ctx.setTimeout(() => {
+                void tryMountSearchPage();
+              }, 220);
             }
-          });
+            return;
+          }
+          listContainer = list;
+          const existingBar = yield ctx.dom.queryOne('[data-aar-role="search-mode-bar"]');
+          if (existingBar) {
+            injectedBar = existingBar;
+            injectedGrid = yield ctx.dom.queryOne('[data-aar-role="search-results-grid"]');
+            if (savedSession && savedSession.mode !== "normal" && mode === "normal") {
+              yield restoreSavedSessionIfAny();
+            } else {
+              injectedBar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
+              yield bindBarEvents();
+            }
+            return;
+          }
+          titleInput = yield ctx.dom.queryOne('input[placeholder="Title"]');
+          if (titleInput) {
+            titleInput.addEventListener("keydown", (ev) => {
+              if (mode !== "normal" && (ev == null ? void 0 : ev.key) === "Enter") {
+                void runInlineSearch();
+              }
+            });
+          }
+          const bar = yield ctx.dom.createElement("div");
+          bar.setDataAttribute("aarRole", "search-mode-bar");
+          bar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
+          const resContainer = yield ctx.dom.createElement("div");
+          resContainer.setDataAttribute("aarRole", "search-results-grid");
+          resContainer.setStyle("display", mode !== "normal" ? "block" : "none");
+          const kids = yield list.getChildren();
+          if (kids && kids.length > 0) {
+            kids[0].before(bar);
+            kids[0].before(resContainer);
+          } else {
+            list.append(bar);
+            list.append(resContainer);
+          }
+          injectedBar = bar;
+          injectedGrid = resContainer;
+          if (savedSession && savedSession.mode !== "normal") {
+            yield restoreSavedSessionIfAny();
+          } else {
+            yield bindBarEvents();
+          }
+        } catch (e) {
+        } finally {
+          mounting = false;
         }
-        const bar = await ctx.dom.createElement("div");
-        bar.setDataAttribute("aarRole", "search-mode-bar");
-        bar.setInnerHTML(renderBarHtml(mode, lastStatus, lastErr));
-        const resContainer = await ctx.dom.createElement("div");
-        resContainer.setDataAttribute("aarRole", "search-results-grid");
-        resContainer.setStyle("display", mode !== "normal" ? "block" : "none");
-        const kids = await list.getChildren();
-        if (kids && kids.length > 0) {
-          kids[0].before(bar);
-          kids[0].before(resContainer);
-        } else {
-          list.append(bar);
-          list.append(resContainer);
-        }
-        injectedBar = bar;
-        injectedGrid = resContainer;
-        if (savedSession && savedSession.mode !== "normal") {
-          await restoreSavedSessionIfAny();
-        } else {
-          await bindBarEvents();
-        }
-      } catch {
-      } finally {
-        mounting = false;
-      }
+      });
     }
     return {
       onRouteChange(pathname) {
@@ -1540,6 +1607,26 @@ function applyTheme(theme) {
   var PREFS_VERSION = 3;
   var DEFAULT_PREFS = {
     prefsVersion: PREFS_VERSION,
+    engineMode: "cloud",
+    localServerUrl: "http://127.0.0.1:43220",
+    localInstallDir: "",
+    localModelBackend: "auto",
+    localEmbedSize: "0.6b",
+    localEmbedPrecision: "fp16",
+    localEmbedDim: 512,
+    localMaxContextChars: 1024,
+    localMaxQueryChars: 384,
+    localBatchSize: 8,
+    localIdleUnloadSeconds: 600,
+    localDefaultMode: "hybrid",
+    localDenseWeight: 0.72,
+    localVectorBackend: "qdrant",
+    localRerankEnabled: false,
+    localRerankSize: "0.6b",
+    localRerankPrecision: "fp16",
+    localRerankTopK: 20,
+    localDevice: "auto",
+    localAutoGpuFallback: true,
     recsMode: "both",
     enableSearchPage: true,
     enableDiscoverBar: true,
@@ -1611,7 +1698,7 @@ function applyTheme(theme) {
     try {
       const saved = $storage.get(STORAGE_PREFS);
       if (saved && typeof saved === "object") {
-        const merged = { ...DEFAULT_PREFS, ...saved };
+        const merged = __spreadValues(__spreadValues({}, DEFAULT_PREFS), saved);
         if (saved.prefsVersion !== PREFS_VERSION) {
           merged.autoLoadAnimeRecs = false;
           merged.recScope = "anime";
@@ -1621,15 +1708,15 @@ function applyTheme(theme) {
         }
         return merged;
       }
-    } catch {
+    } catch (e) {
     }
-    return { ...DEFAULT_PREFS };
+    return __spreadValues({}, DEFAULT_PREFS);
   }
   function savePrefs(p) {
     $storage.set(STORAGE_PREFS, p);
   }
   function buildThemePayload(p) {
-    return { ...THEME_PRESETS[p.themePreset] || THEME_PRESETS.seanime, ...ACCENT_PRESETS[p.accentPreset] || ACCENT_PRESETS.indigo, compact: p.compactCards };
+    return __spreadProps(__spreadValues(__spreadValues({}, THEME_PRESETS[p.themePreset] || THEME_PRESETS.seanime), ACCENT_PRESETS[p.accentPreset] || ACCENT_PRESETS.indigo), { compact: p.compactCards });
   }
   function parseTimestampToSeconds(tsRange) {
     const m = String(tsRange || "").match(/(\d+):(\d{2})(?::(\d{2}))?/);
@@ -1663,7 +1750,7 @@ function applyTheme(theme) {
     }
   }
   function createSeanimeFetchAdapter(ctx) {
-    return (async (url, init2) => {
+    return ((url, init2) => __async(null, null, function* () {
       var _a, _b;
       const method = (init2 == null ? void 0 : init2.method) || "GET";
       const headers = {};
@@ -1672,9 +1759,9 @@ function applyTheme(theme) {
       }
       const fetchOpts = { method, headers, timeout: 15 };
       if ((init2 == null ? void 0 : init2.body) !== void 0) fetchOpts.body = init2.body;
-      const res = await ctx.fetch(String(url), fetchOpts);
+      const res = yield ctx.fetch(String(url), fetchOpts);
       const plainHeaders = res.headers || {};
-      const rawBody = typeof res.text === "function" ? await res.text() : typeof res.body === "string" ? res.body : JSON.stringify((_a = res.body) != null ? _a : {});
+      const rawBody = typeof res.text === "function" ? yield res.text() : typeof res.body === "string" ? res.body : JSON.stringify((_a = res.body) != null ? _a : {});
       return {
         ok: Boolean((_b = res.ok) != null ? _b : res.status >= 200 && res.status < 300),
         status: res.status,
@@ -1691,20 +1778,24 @@ function applyTheme(theme) {
             for (const k of Object.keys(plainHeaders)) cb(plainHeaders[k], k);
           }
         },
-        async text() {
-          return rawBody;
+        text() {
+          return __async(this, null, function* () {
+            return rawBody;
+          });
         },
-        async json() {
-          return rawBody ? JSON.parse(rawBody) : {};
+        json() {
+          return __async(this, null, function* () {
+            return rawBody ? JSON.parse(rawBody) : {};
+          });
         }
       };
-    });
+    }));
   }
   function getStoredApiKey() {
     try {
       const v = $storage.get(STORAGE_API_KEY);
       return typeof v === "string" ? v.trim() : "";
-    } catch {
+    } catch (e) {
       return "";
     }
   }
@@ -1725,7 +1816,7 @@ function applyTheme(theme) {
         }
       }
       return { rawIds, prefixed };
-    } catch {
+    } catch (e) {
       return { rawIds: [], prefixed: [] };
     }
   }
@@ -1780,7 +1871,7 @@ function applyTheme(theme) {
         positiveDisplay: chosenPos.map((x) => ({ id: x.id, title: truncateText(x.title, 26), score: x.score > 0 ? `${x.score.toFixed(x.score % 1 ? 1 : 0)}/10` : "" })),
         negativeDisplay: chosenNeg.map((x) => ({ id: x.id, title: truncateText(x.title, 24), label: x.label }))
       };
-    } catch {
+    } catch (e) {
       return empty;
     }
   }
@@ -1843,7 +1934,23 @@ function applyTheme(theme) {
   function registerUI(ctx) {
     ensureGojaPolyfills();
     {
-      let makeClient = function(overrideKey) {
+      let normalizeLocalUrl = function(raw) {
+        const u = String(raw || "http://127.0.0.1:43220").trim().replace(/\/+$/, "");
+        return /^https?:\/\//i.test(u) ? u : `http://${u}`;
+      }, isLocalMode = function() {
+        return prefsState.get().engineMode === "local";
+      }, hasBackendReady = function() {
+        return isLocalMode() || Boolean(getStoredApiKey());
+      }, makeClient = function(overrideKey) {
+        const p = prefsState.get();
+        if (p.engineMode === "local") {
+          return new AARClient({
+            baseUrl: normalizeLocalUrl(p.localServerUrl),
+            apiKey: "aar_local",
+            timeoutMs: 0,
+            fetch: adaptedFetch
+          });
+        }
         const key = (overrideKey !== void 0 ? overrideKey : getStoredApiKey()).trim();
         if (!key) return null;
         return new AARClient({ apiKey: key, timeoutMs: 0, fetch: adaptedFetch });
@@ -1851,7 +1958,7 @@ function applyTheme(theme) {
         if (current === next) return current;
         try {
           next ? wv.show() : wv.hide();
-        } catch {
+        } catch (e) {
         }
         return next;
       }, setActionMounted = function(key, action, next) {
@@ -1859,10 +1966,10 @@ function applyTheme(theme) {
         mountedFlags[key] = next;
         try {
           next ? action.mount() : action.unmount();
-        } catch {
+        } catch (e) {
         }
       }, updatePrefs = function(patch) {
-        const next = { ...prefsState.get(), ...patch, prefsVersion: PREFS_VERSION };
+        const next = __spreadProps(__spreadValues(__spreadValues({}, prefsState.get()), patch), { prefsVersion: PREFS_VERSION });
         prefsState.set(next);
         savePrefs(next);
         const themePayload = buildThemePayload(next);
@@ -1885,27 +1992,27 @@ function applyTheme(theme) {
         if (refreshSearchPageFn) refreshSearchPageFn();
         tray.update();
       }, formatBalanceBadge = function(b) {
-        var _a, _b, _c;
+        var _a2, _b, _c;
         if (!b) return "Connected";
         if (b.quota_tracked === false) return `${shortTierName(b.tier_name || "Admin")} \xB7 Unlimited`;
-        const norm = fmtNum((_b = (_a = b.total_normal_available) != null ? _a : b.normal_quota_remaining) != null ? _b : 0);
+        const norm = fmtNum((_b = (_a2 = b.total_normal_available) != null ? _a2 : b.normal_quota_remaining) != null ? _b : 0);
         const usd = Number((_c = b.payg_balance_usd) != null ? _c : 0);
         return `${shortTierName(b.tier_name || b.tier)} \xB7 ${norm}${usd > 0 ? ` \xB7 $${usd.toFixed(2)}` : ""}`;
       }, pushDiscoverPatch = function(patch) {
-        latestDiscoverState = { ...latestDiscoverState, ...patch };
+        latestDiscoverState = __spreadValues(__spreadValues({}, latestDiscoverState), patch);
         try {
           discoverWebview.channel.send("discover-state", latestDiscoverState);
-        } catch {
+        } catch (e) {
         }
       }, pushRecsPatch = function(patch) {
-        latestRecsState = { ...latestRecsState, ...patch };
+        latestRecsState = __spreadValues(__spreadValues({}, latestRecsState), patch);
         try {
           animeRecsWebview.channel.send("recs-state", latestRecsState);
-        } catch {
+        } catch (e) {
         }
         try {
           mangaRecsWebview.channel.send("recs-state", latestRecsState);
-        } catch {
+        } catch (e) {
         }
       }, openMediaRoute = function(id, typeHint) {
         const t = String(typeHint || "").toLowerCase();
@@ -1917,7 +2024,7 @@ function applyTheme(theme) {
         tray.open();
         tray.update();
       }, openScopedModal = function(mediaId, title, episodeNumber) {
-        if (!getStoredApiKey()) {
+        if (!hasBackendReady()) {
           openSettingsInTray("account");
           ctx.toast.warning("Please connect your AAR API key first.");
           return;
@@ -1932,6 +2039,7 @@ function applyTheme(theme) {
         episodeModal.open();
         episodeModal.update();
       }, syncActiveRoute = function(pathname, searchParams) {
+        var _a2, _b;
         const cleanPath = (pathname || "").split("?")[0].replace(/\/+$/, "") || "/";
         const p = prefsState.get();
         if ((cleanPath === "/entry" || cleanPath === "/manga/entry") && (searchParams == null ? void 0 : searchParams.id)) {
@@ -1958,7 +2066,7 @@ function applyTheme(theme) {
                 mediaId: mid,
                 kind,
                 title: "",
-                hasKey: Boolean(getStoredApiKey()),
+                hasKey: hasBackendReady(),
                 autoLoad: p.autoLoadAnimeRecs,
                 scope: effectiveScope,
                 showSearchButton: p.enableInAnimeSearch,
@@ -1981,8 +2089,8 @@ function applyTheme(theme) {
             p.enableDiscoverBar && discoverActiveTab !== "schedule"
           );
           pushDiscoverPatch({
-            hasKey: Boolean(getStoredApiKey()),
-            badge: balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : getStoredApiKey() ? "Connected" : "Key Required",
+            hasKey: hasBackendReady(),
+            badge: isLocalMode() ? localStatusInfo.get() ? `Local \xB7 ${fmtNum(((_b = (_a2 = localStatusInfo.get()) == null ? void 0 : _a2.store) == null ? void 0 : _b.works_count) || 0)} works` : "Local Offline" : balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : getStoredApiKey() ? "Connected" : "Key Required",
             scope: p.searchScope,
             localCount: getLocalAniListIds().rawIds.length,
             tabs: { foryou: p.discoverShowForYou, scenes: p.discoverShowScenes, semantic: p.discoverShowSemantic },
@@ -1995,16 +2103,15 @@ function applyTheme(theme) {
           try {
             const st = ctx.screen.state().get();
             if (st == null ? void 0 : st.pathname) syncActiveRoute(st.pathname, st.searchParams);
-          } catch {
+          } catch (e) {
           }
           const p = prefsState.get();
-          pushRecsPatch({
-            ...latestRecsState,
-            hasKey: Boolean(getStoredApiKey()),
+          pushRecsPatch(__spreadProps(__spreadValues({}, latestRecsState), {
+            hasKey: hasBackendReady(),
             autoLoad: p.autoLoadAnimeRecs,
             showSearchButton: p.enableInAnimeSearch,
             theme: buildThemePayload(p)
-          });
+          }));
         });
         wv.channel.on("open-settings", (payload) => openSettingsInTray((payload == null ? void 0 : payload.tab) || "account"));
         wv.channel.on("open-entry", (payload) => {
@@ -2014,7 +2121,7 @@ function applyTheme(theme) {
         wv.channel.on("load-recs", (payload) => {
           if (activeMediaId > 0) void loadInlineAnimeRecs(activeMediaId, Boolean(payload == null ? void 0 : payload.force));
         });
-        wv.channel.on("in-anime-search", async (payload) => {
+        wv.channel.on("in-anime-search", (payload) => __async(null, null, function* () {
           const client = makeClient();
           if (!client || activeMediaId <= 0) return;
           const kind = (payload == null ? void 0 : payload.kind) === "lore" ? "lore" : "scenes";
@@ -2024,17 +2131,17 @@ function applyTheme(theme) {
           try {
             const opts = { limit: 6, granularity: "scene", work_id: `anilist:${activeMediaId}` };
             if (kind === "lore") {
-              const data = await client.loreAsk(q, opts);
+              const data = yield client.loreAsk(q, opts);
               pushRecsPatch({ iaLoading: false, iaAnswer: String((data == null ? void 0 : data.answer) || "No grounded answer found."), iaScenes: (Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem) });
             } else {
-              const data = await client.advancedSearch(q, opts);
+              const data = yield client.advancedSearch(q, opts);
               pushRecsPatch({ iaLoading: false, iaScenes: (Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem) });
             }
             void refreshBalance(true);
           } catch (err) {
             pushRecsPatch({ iaLoading: false, iaError: formatSdkError(err) });
           }
-        });
+        }));
       }, applyModules = function(p) {
         const allowAnimeAar = isAarRecsAllowed("anime", p);
         const allowMangaAar = isAarRecsAllowed("manga", p);
@@ -2053,7 +2160,7 @@ function applyTheme(theme) {
           paletteEnabledState = p.enableCommandPalette;
           try {
             palette.setItems(p.enableCommandPalette ? paletteItems : []);
-          } catch {
+          } catch (e) {
           }
         }
       }, clearApiKey = function() {
@@ -2066,6 +2173,574 @@ function applyTheme(theme) {
         pushDiscoverPatch({ hasKey: false, badge: "Key Required", results: [] });
         pushRecsPatch({ hasKey: false, loaded: false, items: [], error: "" });
         tray.update();
+      }, collectAniListWorksForLocalIndex = function() {
+        var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+        const out = [];
+        const seen = {};
+        try {
+          const col = $anilist.getAnimeCollection(false);
+          const lists = ((_a2 = col == null ? void 0 : col.MediaListCollection) == null ? void 0 : _a2.lists) || [];
+          for (let i = 0; i < lists.length; i++) {
+            const entries = ((_b = lists[i]) == null ? void 0 : _b.entries) || [];
+            for (let j = 0; j < entries.length; j++) {
+              const m = (_c = entries[j]) == null ? void 0 : _c.media;
+              const id = Number((m == null ? void 0 : m.id) || 0);
+              if (!id || seen[String(id)]) continue;
+              seen[String(id)] = true;
+              out.push({
+                anilist_id: id,
+                mal_id: (m == null ? void 0 : m.idMal) || null,
+                type: "anime",
+                format: (m == null ? void 0 : m.format) || "TV",
+                title: ((_d = m == null ? void 0 : m.title) == null ? void 0 : _d.userPreferred) || ((_e = m == null ? void 0 : m.title) == null ? void 0 : _e.romaji) || ((_f = m == null ? void 0 : m.title) == null ? void 0 : _f.english) || `#${id}`,
+                title_english: ((_g = m == null ? void 0 : m.title) == null ? void 0 : _g.english) || "",
+                description: (m == null ? void 0 : m.description) || "",
+                genres: Array.isArray(m == null ? void 0 : m.genres) ? m.genres : [],
+                release_year: (m == null ? void 0 : m.seasonYear) || ((_h = m == null ? void 0 : m.startDate) == null ? void 0 : _h.year) || null,
+                score: (_j = (_i = m == null ? void 0 : m.averageScore) != null ? _i : m == null ? void 0 : m.meanScore) != null ? _j : null,
+                popularity: (m == null ? void 0 : m.popularity) || 0,
+                is_adult: Boolean(m == null ? void 0 : m.isAdult),
+                image_url: ((_k = m == null ? void 0 : m.coverImage) == null ? void 0 : _k.large) || ((_l = m == null ? void 0 : m.coverImage) == null ? void 0 : _l.medium) || ""
+              });
+            }
+          }
+        } catch (e) {
+        }
+        return out;
+      }, localSidecarCall = function(method, path, body, timeoutSec = 30) {
+        const url = normalizeLocalUrl(localUrlInput.current || prefsState.get().localServerUrl) + path;
+        const opts = { method, headers: { "Content-Type": "application/json" }, timeout: timeoutSec };
+        if (body !== void 0) opts.body = JSON.stringify(body);
+        return ctx.fetch(url, opts).then((res) => {
+          const rawP = typeof res.text === "function" ? Promise.resolve(res.text()) : Promise.resolve(String(res.body || "{}"));
+          return rawP.then((txt) => {
+            let parsed = {};
+            if (txt) {
+              try {
+                parsed = JSON.parse(txt);
+              } catch (e) {
+                throw new Error(`Invalid JSON from local server (HTTP ${res.status}): ${String(txt).slice(0, 120)}`);
+              }
+            }
+            if (!res.ok) throw new Error((parsed == null ? void 0 : parsed.detail) || `Local server HTTP ${res.status}`);
+            return parsed;
+          });
+        });
+      }, refreshLocalStatus = function(silent = false) {
+        const url = normalizeLocalUrl(localUrlInput.current || prefsState.get().localServerUrl);
+        if (url !== prefsState.get().localServerUrl) updatePrefs({ localServerUrl: url });
+        localBusy.set(true);
+        errorMsg.set("");
+        if (!silent) statusMsg.set("");
+        return localSidecarCall("GET", "/local/status").then(
+          (st) => {
+            var _a2, _b, _c, _d, _e;
+            localStatusInfo.set(st);
+            const wc = (_b = (_a2 = st == null ? void 0 : st.store) == null ? void 0 : _a2.works_count) != null ? _b : 0;
+            pushDiscoverPatch({ hasKey: true, badge: `Local \xB7 ${fmtNum(wc)} works` });
+            pushRecsPatch({ hasKey: true });
+            if ((_c = st == null ? void 0 : st.models) == null ? void 0 : _c.hardware) {
+              localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+            }
+            if (!silent) statusMsg.set(`Local server online (${((_d = st == null ? void 0 : st.models) == null ? void 0 : _d.active_embed_backend) || ((_e = st == null ? void 0 : st.models) == null ? void 0 : _e.configured_model_backend) || "auto"}, ${wc} works).`);
+          },
+          (err) => {
+            localStatusInfo.set(null);
+            if (!silent) errorMsg.set(`Local server unreachable at ${url}: ${formatSdkError(err)}`);
+          }
+        ).then(() => {
+          localBusy.set(false);
+          tray.update();
+        });
+      }, syncLibraryToLocalIndex = function() {
+        localBusy.set(true);
+        errorMsg.set("");
+        statusMsg.set("Indexing AniList library locally...");
+        tray.update();
+        const works = collectAniListWorksForLocalIndex();
+        if (works.length === 0) {
+          errorMsg.set("No AniList anime found in Seanime yet.");
+          localBusy.set(false);
+          tray.update();
+          return Promise.resolve();
+        }
+        return localSidecarCall("POST", "/local/index", { works }, 300).then(
+          (res) => {
+            statusMsg.set(`Indexed ${(res == null ? void 0 : res.indexed) || 0} works locally (${(res == null ? void 0 : res.skipped_unchanged) || 0} unchanged, ${(res == null ? void 0 : res.total_in_store) || 0} total).`);
+            ctx.toast.success(`Local index updated: ${(res == null ? void 0 : res.total_in_store) || 0} works.`);
+            return refreshLocalStatus(true);
+          },
+          (err) => {
+            errorMsg.set(`Local index failed: ${formatSdkError(err)}`);
+            localBusy.set(false);
+            tray.update();
+          }
+        );
+      }, applyConfigToLocalServer = function(patch) {
+        const p = patch ? __spreadValues(__spreadValues({}, prefsState.get()), patch) : prefsState.get();
+        if (patch) updatePrefs(patch);
+        if (p.engineMode !== "local") return Promise.resolve();
+        if (!localStatusInfo.get() && !localServerRunning.get()) {
+          statusMsg.set(`Saved locally (${p.localEmbedSize}/${p.localEmbedPrecision}, dim=${p.localEmbedDim}, dev=${p.localDevice}). Will apply when server starts.`);
+          tray.update();
+          return Promise.resolve();
+        }
+        return localSidecarCall("POST", "/local/config", {
+          model_backend: p.localModelBackend,
+          embed_size: p.localEmbedSize,
+          embed_precision: p.localEmbedPrecision,
+          embed_dim: p.localEmbedDim,
+          max_context_chars: p.localMaxContextChars,
+          max_query_chars: p.localMaxQueryChars,
+          batch_size: p.localBatchSize,
+          idle_unload_seconds: p.localIdleUnloadSeconds,
+          default_mode: p.localDefaultMode,
+          dense_weight: p.localDenseWeight,
+          keyword_weight: Number((1 - p.localDenseWeight).toFixed(2)),
+          vector_backend: p.localVectorBackend,
+          rerank_enabled: p.localRerankEnabled,
+          rerank_size: p.localRerankSize,
+          rerank_precision: p.localRerankPrecision,
+          rerank_top_k: p.localRerankTopK,
+          device: p.localDevice,
+          auto_gpu_fallback: p.localAutoGpuFallback
+        }).then(
+          (st) => {
+            var _a2;
+            localStatusInfo.set(st);
+            if ((_a2 = st == null ? void 0 : st.models) == null ? void 0 : _a2.hardware) {
+              localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+            }
+            statusMsg.set(`Local config saved (${p.localEmbedSize}/${p.localEmbedPrecision}, dim=${p.localEmbedDim}, ctx=${p.localMaxContextChars}, dev=${p.localDevice}).`);
+          },
+          (err) => {
+            errorMsg.set(`Could not update local server config: ${formatSdkError(err)}`);
+          }
+        ).then(() => {
+          tray.update();
+        });
+      }, decodeBytes = function(raw) {
+        if (!raw || raw.length === 0) return "";
+        try {
+          if (typeof TextDecoder !== "undefined") return new TextDecoder("utf-8").decode(raw);
+        } catch (e) {
+        }
+        let out = "";
+        for (let i = 0; i < raw.length; i++) out += String.fromCharCode(raw[i]);
+        return out;
+      }, cmdOutputText = function(raw) {
+        if (!raw) return "";
+        if (typeof raw === "string") return raw.trim();
+        if (raw.length !== void 0) return decodeBytes(raw).trim();
+        return String(raw).trim();
+      }, discoverLocalEngineDir = function() {
+        const isWin = ($os.platform || "").toLowerCase() === "windows";
+        const candidates = [];
+        const typed = String(localInstallDirInput.current || "").trim();
+        const saved = String(prefsState.get().localInstallDir || "").trim();
+        if (typed) candidates.push(typed);
+        if (saved) candidates.push(saved);
+        candidates.push($filepath.join("..", "aar-seanime", "local-engine"));
+        candidates.push($filepath.join(".", "aar-seanime", "local-engine"));
+        candidates.push($filepath.join(".", "local-engine"));
+        try {
+          const c = $os.cacheDir();
+          if (c) candidates.push($filepath.join(c, "aar-local"));
+        } catch (e) {
+        }
+        try {
+          const h = $os.homeDir();
+          if (h) candidates.push($filepath.join(h, "aar-local"));
+        } catch (e) {
+        }
+        for (const cand of candidates) {
+          if (!cand) continue;
+          if (findBootstrapScript(cand)) {
+            try {
+              if (isWin && !/^[a-zA-Z]:[\\/]/.test(cand) && !cand.startsWith("\\\\")) {
+                const raw = $os.cmd("powershell", "-NoProfile", "-Command", `(Resolve-Path -LiteralPath '${cand.replace(/'/g, "''")}').Path`).output();
+                const abs = cmdOutputText(raw);
+                if (abs && /^[a-zA-Z]:[\\/]/.test(abs) && findBootstrapScript(abs)) return abs;
+              }
+            } catch (e) {
+            }
+            return cand;
+          }
+        }
+        if (typed) return typed;
+        try {
+          const base = $os.cacheDir() || $os.homeDir() || ".";
+          return $filepath.join(base, "aar-local");
+        } catch (e) {
+          return "aar-local";
+        }
+      }, resolveInstallDir = function() {
+        const resolved = discoverLocalEngineDir();
+        if (resolved && findBootstrapScript(resolved) && resolved !== String(localInstallDirInput.current || "").trim()) {
+          try {
+            localInstallDirInput.setValue(resolved);
+          } catch (e) {
+          }
+        }
+        return resolved;
+      }, pathExists = function(p) {
+        try {
+          $os.stat(p);
+          return true;
+        } catch (e) {
+          return false;
+        }
+      }, findBootstrapScript = function(installDir) {
+        const candidates = [
+          $filepath.join(installDir, "aar_local", "bootstrap.py"),
+          $filepath.join(installDir, "local-engine", "aar_local", "bootstrap.py")
+        ];
+        for (const c of candidates) {
+          if (pathExists(c)) return c;
+        }
+        return "";
+      }, findVenvPython = function(installDir) {
+        const isWin = ($os.platform || "").toLowerCase() === "windows";
+        const candidates = isWin ? [
+          $filepath.join(installDir, ".venv", "Scripts", "python.exe"),
+          $filepath.join(installDir, "local-engine", ".venv", "Scripts", "python.exe")
+        ] : [
+          $filepath.join(installDir, ".venv", "bin", "python"),
+          $filepath.join(installDir, "local-engine", ".venv", "bin", "python")
+        ];
+        for (const c of candidates) {
+          if (pathExists(c)) return c;
+        }
+        return "";
+      }, findSystemPython = function() {
+        const isWin = ($os.platform || "").toLowerCase() === "windows";
+        const trials = isWin ? [{ cmd: "py", preArgs: ["-3.12"] }, { cmd: "py", preArgs: ["-3"] }, { cmd: "python3", preArgs: [] }, { cmd: "python", preArgs: [] }] : [{ cmd: "python3", preArgs: [] }, { cmd: "python", preArgs: [] }];
+        for (const t of trials) {
+          try {
+            const out = cmdOutputText($os.cmd(t.cmd, ...t.preArgs, "-c", "import sys; print(sys.version_info[0])").output());
+            if (out.startsWith("3")) return t;
+          } catch (e) {
+          }
+        }
+        return { cmd: isWin ? "py" : "python3", preArgs: isWin ? ["-3"] : [] };
+      }, parseLocalPort = function(urlStr) {
+        const m = String(urlStr || "").match(/:(\d+)/);
+        return m ? m[1] : "43220";
+      }, detectLocalHardware = function() {
+        const typedDir = String(localInstallDirInput.current || "").trim();
+        const dir = typedDir || resolveInstallDir();
+        localBusy.set(true);
+        errorMsg.set("");
+        statusMsg.set("Probing GPU, VRAM, RAM & disk...");
+        tray.update();
+        const finish = () => {
+          localBusy.set(false);
+          tray.update();
+        };
+        localSidecarCall("GET", "/local/hardware?refresh=true").then(
+          (hwResp) => {
+            var _a2;
+            if (hwResp && hwResp.hardware) {
+              localHwInfo.set(hwResp);
+              statusMsg.set(((_a2 = hwResp.model_fit) == null ? void 0 : _a2.reason) || "Hardware detected via live sidecar.");
+              finish();
+              return;
+            }
+            runColdProbe(dir, finish);
+          },
+          () => {
+            runColdProbe(dir, finish);
+          }
+        );
+      }, runColdProbe = function(dir, finish) {
+        try {
+          const boot = findBootstrapScript(dir);
+          if (!boot) {
+            errorMsg.set(`bootstrap.py not found in "${dir}". Paste your local-engine folder path in 'Local Engine Dir' above and click Detect GPU.`);
+            finish();
+            return;
+          }
+          if (dir !== prefsState.get().localInstallDir) updatePrefs({ localInstallDir: dir });
+          const p = prefsState.get();
+          const venvPy = findVenvPython(dir);
+          const py = venvPy ? { cmd: venvPy, preArgs: [] } : findSystemPython();
+          const args = [
+            ...py.preArgs,
+            boot,
+            "probe",
+            "--install-dir",
+            dir,
+            "--embed-size",
+            p.localEmbedSize,
+            "--embed-precision",
+            p.localEmbedPrecision,
+            "--device",
+            p.localDevice
+          ];
+          if (p.localRerankEnabled) args.push("--with-rerank");
+          const buf = [];
+          const ac = $osExtra.asyncCmd(py.cmd, ...args);
+          ac.run((data, err, exitCode) => {
+            var _a2;
+            if (data) buf.push(decodeBytes(data));
+            if (err) buf.push(decodeBytes(err));
+            if (exitCode !== void 0) {
+              try {
+                const joined = buf.join("").trim();
+                const jStart = joined.indexOf("{");
+                if (jStart >= 0) {
+                  const parsed = JSON.parse(joined.slice(jStart));
+                  const normalized = {
+                    hardware: parsed.hardware,
+                    model_fit: parsed.model_fit || parsed.fit,
+                    install_spec: parsed.install_spec
+                  };
+                  localHwInfo.set(normalized);
+                  statusMsg.set(((_a2 = normalized.model_fit) == null ? void 0 : _a2.reason) || "Hardware probe complete.");
+                } else {
+                  errorMsg.set(`Probe failed (exit ${exitCode}): ${joined.slice(0, 220)}`);
+                }
+              } catch (e) {
+                errorMsg.set(`Probe parse error: ${formatSdkError(e)}`);
+              }
+              finish();
+            }
+          });
+        } catch (err) {
+          errorMsg.set(`Hardware detection failed: ${formatSdkError(err)}`);
+          finish();
+        }
+      }, autoSetupLocalEngine = function() {
+        const dir = resolveInstallDir();
+        const boot = findBootstrapScript(dir);
+        if (!boot) {
+          errorMsg.set(`Cannot auto-setup: bootstrap.py not found in "${dir}". Paste your local-engine folder path in 'Local Engine Dir' first.`);
+          tray.update();
+          return;
+        }
+        if (dir !== prefsState.get().localInstallDir) updatePrefs({ localInstallDir: dir });
+        const p = prefsState.get();
+        const venvPy = findVenvPython(dir);
+        const py = venvPy ? { cmd: venvPy, preArgs: [] } : findSystemPython();
+        const args = [
+          ...py.preArgs,
+          boot,
+          "setup",
+          "--install-dir",
+          dir,
+          "--embed-size",
+          p.localEmbedSize,
+          "--embed-precision",
+          p.localEmbedPrecision,
+          "--device",
+          p.localDevice,
+          "--flavor",
+          "auto"
+        ];
+        if (p.localRerankEnabled) args.push("--with-rerank");
+        localBusy.set(true);
+        errorMsg.set("");
+        localSetupPct.set(3);
+        localSetupStage.set("starting");
+        localSetupLog.set("Starting automatic environment setup...");
+        tray.update();
+        let lineBuf = "";
+        try {
+          const ac = $osExtra.asyncCmd(py.cmd, ...args);
+          ac.run((data, err, exitCode) => {
+            const chunk = decodeBytes(data) + decodeBytes(err);
+            if (chunk) {
+              lineBuf += chunk;
+              const lines = lineBuf.split(/\r?\n/);
+              lineBuf = lines.pop() || "";
+              for (const ln of lines) {
+                const t = ln.trim();
+                if (!t) continue;
+                if (t.startsWith("{") && t.endsWith("}")) {
+                  try {
+                    const ev = JSON.parse(t);
+                    if (typeof ev.pct === "number") localSetupPct.set(ev.pct);
+                    if (ev.stage) localSetupStage.set(String(ev.stage));
+                    if (ev.msg) localSetupLog.set(String(ev.msg));
+                    if (ev.hardware && (ev.model_fit || ev.fit)) {
+                      localHwInfo.set({ hardware: ev.hardware, model_fit: ev.model_fit || ev.fit, install_spec: ev.install_spec });
+                    }
+                    tray.update();
+                    continue;
+                  } catch (e) {
+                  }
+                }
+                localSetupLog.set(t.slice(0, 180));
+              }
+            }
+            if (exitCode !== void 0) {
+              if (exitCode === 0) {
+                localSetupPct.set(100);
+                localSetupStage.set("done");
+                statusMsg.set("Environment & model installed! Click 'Start Server' to run locally.");
+                ctx.toast.success("AAR Local Engine is ready!");
+              } else {
+                errorMsg.set(`Auto-setup exited with code ${exitCode}: ${localSetupLog.get()}`);
+              }
+              localBusy.set(false);
+              tray.update();
+            }
+          });
+        } catch (err) {
+          errorMsg.set(`Auto-setup failed: ${formatSdkError(err)}`);
+          localBusy.set(false);
+          tray.update();
+        }
+      }, startManagedLocalServer = function() {
+        if (localServerRunning.get() && localStatusInfo.get()) {
+          statusMsg.set("Local server is already online.");
+          tray.update();
+          return;
+        }
+        const dir = resolveInstallDir();
+        const venvPy = findVenvPython(dir);
+        const boot = findBootstrapScript(dir);
+        if (!venvPy || !boot) {
+          errorMsg.set("Environment not installed yet. Click 'Auto-Setup Env & Model' first.");
+          tray.update();
+          return;
+        }
+        const p = prefsState.get();
+        const port = parseLocalPort(localUrlInput.current || p.localServerUrl);
+        const args = [
+          boot,
+          "serve",
+          "--install-dir",
+          dir,
+          "--host",
+          "127.0.0.1",
+          "--port",
+          port,
+          "--model-backend",
+          p.localModelBackend,
+          "--embed-size",
+          p.localEmbedSize,
+          "--embed-precision",
+          p.localEmbedPrecision,
+          "--embed-dim",
+          String(p.localEmbedDim),
+          "--max-context-chars",
+          String(p.localMaxContextChars),
+          "--vector-backend",
+          p.localVectorBackend,
+          "--device",
+          p.localDevice,
+          ...p.localRerankEnabled ? ["--rerank"] : []
+        ];
+        let ac;
+        try {
+          ac = $osExtra.asyncCmd(venvPy, ...args);
+        } catch (err) {
+          errorMsg.set(`Failed to prepare server command: ${formatSdkError(err)}`);
+          tray.update();
+          return;
+        }
+        localServerProc = ac.getCommand();
+        localServerRunning.set(true);
+        errorMsg.set("");
+        localSetupStage.set("booting");
+        localSetupLog.set(`Launching ${venvPy}...`);
+        statusMsg.set(`Starting local engine on 127.0.0.1:${port}...`);
+        tray.update();
+        try {
+          ac.run((data, err, exitCode) => {
+            const outMsg = decodeBytes(data).trim();
+            const errMsg = decodeBytes(err).trim();
+            if (errMsg) localSetupLog.set(errMsg.slice(0, 180));
+            else if (outMsg) localSetupLog.set(outMsg.slice(0, 180));
+            if (exitCode !== void 0) {
+              localServerProc = null;
+              localServerRunning.set(false);
+              localStatusInfo.set(null);
+              if (exitCode !== 0) {
+                errorMsg.set(`Local server exited (${exitCode}): ${localSetupLog.get() || "no output"}`);
+              } else {
+                statusMsg.set("Local server stopped cleanly.");
+              }
+              tray.update();
+            }
+          });
+        } catch (err) {
+          localServerProc = null;
+          localServerRunning.set(false);
+          errorMsg.set(`Could not launch server: ${formatSdkError(err)}`);
+          tray.update();
+          return;
+        }
+        const checkOnline = (attempt) => {
+          if (!localServerRunning.get() && attempt > 0) return;
+          localSidecarCall("GET", "/local/status", void 0, 10).then(
+            (st) => {
+              var _a2, _b, _c, _d, _e, _f;
+              localStatusInfo.set(st);
+              localServerRunning.set(true);
+              localSetupStage.set("online");
+              if ((_a2 = st == null ? void 0 : st.models) == null ? void 0 : _a2.hardware) {
+                localHwInfo.set({ hardware: st.models.hardware, model_fit: st.models.model_fit, install_spec: st.models.install_spec });
+              }
+              pushDiscoverPatch({ hasKey: true, badge: `Local \xB7 ${fmtNum(((_b = st == null ? void 0 : st.store) == null ? void 0 : _b.works_count) || 0)} works` });
+              pushRecsPatch({ hasKey: true });
+              statusMsg.set(`Local server online (${((_c = st == null ? void 0 : st.store) == null ? void 0 : _c.vector_backend) || "qdrant"}, ${((_f = (_e = (_d = st == null ? void 0 : st.models) == null ? void 0 : _d.model_fit) == null ? void 0 : _e.recommended_device) == null ? void 0 : _f.toUpperCase()) || "AUTO"}).`);
+              void applyConfigToLocalServer();
+              tray.update();
+            },
+            () => {
+              if (attempt < 8 && localServerRunning.get()) {
+                ctx.setTimeout(() => checkOnline(attempt + 1), 1500);
+              } else if (localServerRunning.get() && !localStatusInfo.get()) {
+                errorMsg.set(`Server didn't respond on 127.0.0.1:${port}. Last log: ${localSetupLog.get()}`);
+                tray.update();
+              }
+            }
+          );
+        };
+        ctx.setTimeout(() => checkOnline(0), 1500);
+      }, stopManagedLocalServer = function() {
+        localSidecarCall("POST", "/local/shutdown", {}).then(() => null, () => null).then(() => {
+          var _a2;
+          try {
+            (_a2 = localServerProc == null ? void 0 : localServerProc.process) == null ? void 0 : _a2.kill();
+          } catch (e) {
+          }
+          localServerProc = null;
+          localServerRunning.set(false);
+          localStatusInfo.set(null);
+          statusMsg.set("Background server stopped & VRAM released.");
+          tray.update();
+        });
+      }, resetLocalAiDefaults = function() {
+        const defaults = {
+          localModelBackend: DEFAULT_PREFS.localModelBackend,
+          localEmbedSize: DEFAULT_PREFS.localEmbedSize,
+          localEmbedPrecision: DEFAULT_PREFS.localEmbedPrecision,
+          localEmbedDim: DEFAULT_PREFS.localEmbedDim,
+          localMaxContextChars: DEFAULT_PREFS.localMaxContextChars,
+          localMaxQueryChars: DEFAULT_PREFS.localMaxQueryChars,
+          localBatchSize: DEFAULT_PREFS.localBatchSize,
+          localIdleUnloadSeconds: DEFAULT_PREFS.localIdleUnloadSeconds,
+          localDefaultMode: DEFAULT_PREFS.localDefaultMode,
+          localDenseWeight: DEFAULT_PREFS.localDenseWeight,
+          localVectorBackend: DEFAULT_PREFS.localVectorBackend,
+          localRerankEnabled: DEFAULT_PREFS.localRerankEnabled,
+          localRerankSize: DEFAULT_PREFS.localRerankSize,
+          localRerankPrecision: DEFAULT_PREFS.localRerankPrecision,
+          localRerankTopK: DEFAULT_PREFS.localRerankTopK,
+          localDevice: DEFAULT_PREFS.localDevice,
+          localAutoGpuFallback: DEFAULT_PREFS.localAutoGpuFallback
+        };
+        updatePrefs(defaults);
+        localSidecarCall("POST", "/local/config/reset", {}).then((r) => {
+          if (r) localStatusInfo.set(r);
+        }, () => null).then(() => {
+          statusMsg.set("Local AI settings reset to smart defaults.");
+          ctx.toast.success("AI settings reset to defaults.");
+          tray.update();
+        });
       }, pillGroup = function(keyPrefix, label, options, current, onPick) {
         return tray.stack({
           gap: 1,
@@ -2109,15 +2784,26 @@ function applyTheme(theme) {
           ]
         });
       };
+      let _a;
       const adaptedFetch = createSeanimeFetchAdapter(ctx);
       const prefsState = ctx.state(loadPrefs());
       const apiKeyState = ctx.state(getStoredApiKey());
       const settingsSubTab = ctx.state("account");
       const loading = ctx.state(false);
+      const localBusy = ctx.state(false);
+      const localStatusInfo = ctx.state(null);
+      const localHwInfo = ctx.state(null);
+      const localSetupPct = ctx.state(0);
+      const localSetupStage = ctx.state("");
+      const localSetupLog = ctx.state("");
+      const localServerRunning = ctx.state(false);
+      let localServerProc = null;
       const errorMsg = ctx.state("");
       const statusMsg = ctx.state("");
       const balanceInfo = ctx.state(null);
       const apiKeyInput = ctx.fieldRef(getStoredApiKey());
+      const localUrlInput = ctx.fieldRef(prefsState.get().localServerUrl || "http://127.0.0.1:43220");
+      const localInstallDirInput = ctx.fieldRef(prefsState.get().localInstallDir || "");
       const modalTargetMediaId = ctx.state(0);
       const modalTargetTitle = ctx.state("");
       const modalTargetEpisode = ctx.state(null);
@@ -2132,14 +2818,14 @@ function applyTheme(theme) {
       let isCurrentlyPlaying = false;
       try {
         ctx.playback.registerEventListener((ev) => {
-          var _a, _b, _c;
+          var _a2, _b, _c;
           if ((ev == null ? void 0 : ev.isVideoStarted) || (ev == null ? void 0 : ev.isStreamStarted)) isCurrentlyPlaying = true;
           if ((ev == null ? void 0 : ev.isVideoStopped) || (ev == null ? void 0 : ev.isStreamStopped) || (ev == null ? void 0 : ev.isVideoCompleted) || (ev == null ? void 0 : ev.isStreamCompleted)) isCurrentlyPlaying = false;
-          if ((_a = ev == null ? void 0 : ev.state) == null ? void 0 : _a.mediaId) playingMediaId = Number(ev.state.mediaId);
+          if ((_a2 = ev == null ? void 0 : ev.state) == null ? void 0 : _a2.mediaId) playingMediaId = Number(ev.state.mediaId);
           if ((_b = ev == null ? void 0 : ev.state) == null ? void 0 : _b.mediaTitle) playingMediaTitle = String(ev.state.mediaTitle);
           if ((_c = ev == null ? void 0 : ev.state) == null ? void 0 : _c.episodeNumber) playingEpisodeNumber = Number(ev.state.episodeNumber);
         });
-      } catch {
+      } catch (e) {
       }
       let activeMediaId = 0;
       let activeMediaKind = "anime";
@@ -2157,7 +2843,7 @@ function applyTheme(theme) {
         mediaId: 0,
         kind: "anime",
         title: "",
-        hasKey: Boolean(getStoredApiKey()),
+        hasKey: hasBackendReady(),
         autoLoad: initPrefs.autoLoadAnimeRecs,
         scope: initPrefs.recScope,
         showMatchBadge: initPrefs.showMatchBadge,
@@ -2174,8 +2860,8 @@ function applyTheme(theme) {
         iaScenes: []
       };
       let latestDiscoverState = {
-        hasKey: Boolean(getStoredApiKey()),
-        badge: "Key Required",
+        hasKey: hasBackendReady(),
+        badge: isLocalMode() ? "Local Offline" : "Key Required",
         scope: initPrefs.searchScope,
         localCount: getLocalAniListIds().rawIds.length,
         localOnly: initPrefs.defaultLocalOnly,
@@ -2217,182 +2903,195 @@ function applyTheme(theme) {
       mangaRecsWebview.setContent(() => buildAnimeRecsWebviewHtml());
       let applyModulesFn = null;
       let refreshSearchPageFn = null;
-      async function runModalSearch(kind) {
-        const client = makeClient();
-        if (!client) {
-          openSettingsInTray("account");
-          return;
-        }
-        const q = (modalQueryRef.current || "").trim();
-        if (!q) {
-          modalError.set("Enter a scene description or question.");
-          episodeModal.update();
-          return;
-        }
-        const mid = modalTargetMediaId.get();
-        const ep = modalTargetEpisode.get();
-        modalLoading.set(true);
-        modalError.set("");
-        modalAnswer.set("");
-        episodeModal.update();
-        try {
-          const opts = { limit: 8, granularity: "scene" };
-          if (mid > 0) opts.work_id = `anilist:${mid}`;
-          if (ep !== null && ep > 0) opts.episode_number = ep;
-          if (kind === "lore") {
-            const data = await client.loreAsk(q, opts);
-            modalAnswer.set(String((data == null ? void 0 : data.answer) || "No grounded answer found."));
-            modalScenes.set((Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem));
-          } else {
-            const data = await client.advancedSearch(q, opts);
-            modalScenes.set((Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem));
-          }
-          void refreshBalance(true);
-        } catch (err) {
-          modalError.set(formatSdkError(err));
-        } finally {
-          modalLoading.set(false);
-          episodeModal.update();
-        }
-      }
-      async function refreshBalance(silent = true) {
-        const key = getStoredApiKey();
-        const client = makeClient(key);
-        if (!client) {
-          balanceInfo.set(null);
-          pushDiscoverPatch({ hasKey: false, badge: "Key Required", localCount: getLocalAniListIds().rawIds.length });
-          pushRecsPatch({ hasKey: false });
-          return null;
-        }
-        if (balanceInFlight) return balanceInfo.get();
-        const now = Date.now();
-        if (silent && now - lastBalanceAt < 1e4) return balanceInfo.get();
-        balanceInFlight = true;
-        lastBalanceAt = now;
-        try {
-          const snap = await client.getBalance();
-          balanceInfo.set(snap);
-          const badge = formatBalanceBadge(snap);
-          pushDiscoverPatch({ hasKey: true, badge, localCount: getLocalAniListIds().rawIds.length });
-          pushRecsPatch({ hasKey: true });
-          if (!silent) statusMsg.set("Balance refreshed.");
-          return snap;
-        } catch (err) {
-          if (!silent) {
-            errorMsg.set(formatSdkError(err));
-          }
-          return null;
-        } finally {
-          balanceInFlight = false;
-          tray.update();
-        }
-      }
-      async function loadInlineAnimeRecs(mediaId, force = false) {
-        if (!mediaId || mediaId <= 0) return;
-        if (!force && activeMediaLoaded && activeMediaId === mediaId) return;
-        const client = makeClient();
-        if (!client) {
-          pushRecsPatch({ mediaId, hasKey: false, loaded: false, loading: false, items: [], error: "" });
-          return;
-        }
-        const p = prefsState.get();
-        const wp = WEIGHT_PRESETS[p.weightPreset] || WEIGHT_PRESETS.vibe;
-        const effectiveScope = activeMediaKind === "manga" ? "manga" : "anime";
-        const cacheKey = `aar_recs_v4_${activeMediaKind}_${mediaId}_${effectiveScope}_${p.recLimit}_${p.useTags}_${p.recMinScore}_${p.weightPreset}`;
-        if (!force && p.cacheTtlMinutes > 0) {
-          const cached = ctx.cache.get(cacheKey);
-          if (Array.isArray(cached) && cached.length > 0) {
-            activeMediaLoaded = true;
-            pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loaded: true, loading: false, error: "", items: cached });
+      function runModalSearch(kind) {
+        return __async(this, null, function* () {
+          const client = makeClient();
+          if (!client) {
+            openSettingsInTray("account");
             return;
           }
-        }
-        activeMediaLoaded = true;
-        pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loading: true, error: "" });
-        try {
-          const recBody = {
-            seed_work_ids: [`anilist:${mediaId}`],
-            exclude_same_franchise: p.excludeSameFranchise,
-            include_adult: p.includeNsfw,
-            use_tags: p.useTags,
-            required_ids: ["anilist"],
-            target_scope: effectiveScope,
-            weights: { story: wp.story, vibe: wp.vibe, strengths: wp.strengths },
-            limit: p.recLimit
-          };
-          if (activeMediaKind === "manga") recBody.catalog = "all_sfw";
-          if (p.recMinScore > 0) recBody.scope = { min_score: p.recMinScore, required_ids: ["anilist"] };
-          const data = await client.request("POST", "/v2/recommend", { body: recBody });
-          const raw = Array.isArray(data == null ? void 0 : data.recommendations) ? data.recommendations : Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
-          const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
-          if (p.cacheTtlMinutes > 0) ctx.cache.set(cacheKey, items, { ttl: p.cacheTtlMinutes * 60 * 1e3 });
-          if (activeMediaId === mediaId) {
-            pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loaded: true, loading: false, error: "", items });
-            ctx.setTimeout(() => {
-              void scrollToAnimePageBottom(ctx);
-            }, 120);
-          }
-          void refreshBalance(true);
-        } catch (err) {
-          activeMediaLoaded = false;
-          if (activeMediaId === mediaId) {
-            pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, hasKey: Boolean(getStoredApiKey()), loaded: false, loading: false, error: formatSdkError(err) });
-          }
-        }
-      }
-      async function runForYouSeedsInDiscover(autoFallback = true) {
-        const client = makeClient();
-        if (!client) {
-          pushDiscoverPatch({ hasKey: false, loading: false, resultMode: "foryou", error: `API key required. Sign up at ${SIGNUP_URL}` });
-          return;
-        }
-        const p = prefsState.get();
-        const wp = WEIGHT_PRESETS[p.weightPreset] || WEIGHT_PRESETS.vibe;
-        const effectiveScope = discoverActiveTab === "manga" ? "manga" : "anime";
-        const seeds = extractWatchlistSeeds(p);
-        if (seeds.positiveIds.length === 0) {
-          if (autoFallback && p.discoverShowSemantic) {
-            pushDiscoverPatch({ loading: false, positiveSeeds: [], negativeSeeds: [], excludedCount: 0, fallbackToMode: "semantic" });
-          } else {
-            pushDiscoverPatch({ loading: false, resultMode: "foryou", positiveSeeds: [], negativeSeeds: [], excludedCount: 0, results: [], error: "No AniList ratings found yet. Log into AniList or adjust 'Positive Min Score' in Settings \u2192 Seeds." });
-          }
-          return;
-        }
-        pushDiscoverPatch({ loading: true, resultMode: "foryou", error: "", status: "", positiveSeeds: seeds.positiveDisplay, negativeSeeds: seeds.negativeDisplay, excludedCount: seeds.excludeIds.length });
-        try {
-          const body = {
-            seed_work_ids: seeds.positiveIds,
-            exclude_same_franchise: p.excludeSameFranchise,
-            include_adult: p.includeNsfw,
-            use_tags: p.useTags,
-            required_ids: ["anilist"],
-            target_scope: effectiveScope,
-            weights: { story: wp.story, vibe: wp.vibe, strengths: wp.strengths },
-            limit: p.recLimit
-          };
-          if (seeds.negativeIds.length > 0) body.negative_work_ids = seeds.negativeIds;
-          if (seeds.excludeIds.length > 0 && p.excludeWatched) body.exclude_ids = seeds.excludeIds;
-          if (effectiveScope === "manga") body.catalog = "all_sfw";
-          if (p.recMinScore > 0) body.scope = { min_score: p.recMinScore, required_ids: ["anilist"] };
-          const data = await client.request("POST", "/v2/recommend", { body });
-          const raw = Array.isArray(data == null ? void 0 : data.recommendations) ? data.recommendations : Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
-          const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
-          if (items.length === 0 && autoFallback && p.discoverShowSemantic) {
-            pushDiscoverPatch({ loading: false, resultMode: "foryou", results: [], status: "", error: "", fallbackToMode: "semantic" });
+          const q = (modalQueryRef.current || "").trim();
+          if (!q) {
+            modalError.set("Enter a scene description or question.");
+            episodeModal.update();
             return;
           }
-          pushDiscoverPatch({ loading: false, resultMode: "foryou", results: items, error: "", status: `${items.length} personalized pick${items.length === 1 ? "" : "s"} (+${seeds.positiveIds.length} / \u2212${seeds.negativeIds.length} seeds)` });
-          void refreshBalance(true);
-        } catch (err) {
-          if (autoFallback && p.discoverShowSemantic) {
-            pushDiscoverPatch({ loading: false, resultMode: "foryou", error: "", fallbackToMode: "semantic" });
-          } else {
-            pushDiscoverPatch({ loading: false, resultMode: "foryou", error: formatSdkError(err) });
+          const mid = modalTargetMediaId.get();
+          const ep = modalTargetEpisode.get();
+          modalLoading.set(true);
+          modalError.set("");
+          modalAnswer.set("");
+          episodeModal.update();
+          try {
+            const opts = { limit: 8, granularity: "scene" };
+            if (mid > 0) opts.work_id = `anilist:${mid}`;
+            if (ep !== null && ep > 0) opts.episode_number = ep;
+            if (kind === "lore") {
+              const data = yield client.loreAsk(q, opts);
+              modalAnswer.set(String((data == null ? void 0 : data.answer) || "No grounded answer found."));
+              modalScenes.set((Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem));
+            } else {
+              const data = yield client.advancedSearch(q, opts);
+              modalScenes.set((Array.isArray(data == null ? void 0 : data.results) ? data.results : []).map(sanitizeSceneItem));
+            }
+            void refreshBalance(true);
+          } catch (err) {
+            modalError.set(formatSdkError(err));
+          } finally {
+            modalLoading.set(false);
+            episodeModal.update();
           }
-        }
+        });
+      }
+      function refreshBalance(silent = true) {
+        return __async(this, null, function* () {
+          if (isLocalMode()) {
+            yield refreshLocalStatus(silent);
+            return null;
+          }
+          const key = getStoredApiKey();
+          const client = makeClient(key);
+          if (!client) {
+            balanceInfo.set(null);
+            pushDiscoverPatch({ hasKey: false, badge: "Key Required", localCount: getLocalAniListIds().rawIds.length });
+            pushRecsPatch({ hasKey: false });
+            return null;
+          }
+          if (balanceInFlight) return balanceInfo.get();
+          const now = Date.now();
+          if (silent && now - lastBalanceAt < 1e4) return balanceInfo.get();
+          balanceInFlight = true;
+          lastBalanceAt = now;
+          try {
+            const snap = yield client.getBalance();
+            balanceInfo.set(snap);
+            const badge = formatBalanceBadge(snap);
+            pushDiscoverPatch({ hasKey: true, badge, localCount: getLocalAniListIds().rawIds.length });
+            pushRecsPatch({ hasKey: true });
+            if (!silent) statusMsg.set("Balance refreshed.");
+            return snap;
+          } catch (err) {
+            if (!silent) {
+              errorMsg.set(formatSdkError(err));
+            }
+            return null;
+          } finally {
+            balanceInFlight = false;
+            tray.update();
+          }
+        });
+      }
+      function loadInlineAnimeRecs(mediaId, force = false) {
+        return __async(this, null, function* () {
+          if (!mediaId || mediaId <= 0) return;
+          if (!force && activeMediaLoaded && activeMediaId === mediaId) return;
+          const client = makeClient();
+          if (!client) {
+            pushRecsPatch({ mediaId, hasKey: false, loaded: false, loading: false, items: [], error: "" });
+            return;
+          }
+          const p = prefsState.get();
+          const wp = WEIGHT_PRESETS[p.weightPreset] || WEIGHT_PRESETS.vibe;
+          const effectiveScope = activeMediaKind === "manga" ? "manga" : "anime";
+          const cacheKey = `aar_recs_v4_${activeMediaKind}_${mediaId}_${effectiveScope}_${p.recLimit}_${p.useTags}_${p.recMinScore}_${p.weightPreset}`;
+          if (!force && p.cacheTtlMinutes > 0) {
+            const cached = ctx.cache.get(cacheKey);
+            if (Array.isArray(cached) && cached.length > 0) {
+              activeMediaLoaded = true;
+              pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loaded: true, loading: false, error: "", items: cached });
+              return;
+            }
+          }
+          activeMediaLoaded = true;
+          pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loading: true, error: "" });
+          try {
+            const recBody = {
+              seed_work_ids: [`anilist:${mediaId}`],
+              exclude_same_franchise: p.excludeSameFranchise,
+              include_adult: p.includeNsfw,
+              use_tags: p.useTags,
+              required_ids: ["anilist"],
+              target_scope: effectiveScope,
+              weights: { story: wp.story, vibe: wp.vibe, strengths: wp.strengths },
+              limit: p.recLimit
+            };
+            if (activeMediaKind === "manga") recBody.catalog = "all_sfw";
+            if (p.recMinScore > 0) recBody.scope = { min_score: p.recMinScore, required_ids: ["anilist"] };
+            const data = yield client.request("POST", "/v2/recommend", { body: recBody });
+            const raw = Array.isArray(data == null ? void 0 : data.recommendations) ? data.recommendations : Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
+            const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
+            if (p.cacheTtlMinutes > 0) ctx.cache.set(cacheKey, items, { ttl: p.cacheTtlMinutes * 60 * 1e3 });
+            if (activeMediaId === mediaId) {
+              pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, scope: effectiveScope, hasKey: true, loaded: true, loading: false, error: "", items });
+              ctx.setTimeout(() => {
+                void scrollToAnimePageBottom(ctx);
+              }, 120);
+            }
+            void refreshBalance(true);
+          } catch (err) {
+            activeMediaLoaded = false;
+            if (activeMediaId === mediaId) {
+              pushRecsPatch({ mediaId, kind: activeMediaKind, title: activeMediaTitle, hasKey: hasBackendReady(), loaded: false, loading: false, error: formatSdkError(err) });
+            }
+          }
+        });
+      }
+      function runForYouSeedsInDiscover(autoFallback = true) {
+        return __async(this, null, function* () {
+          const client = makeClient();
+          if (!client) {
+            pushDiscoverPatch({ hasKey: false, loading: false, resultMode: "foryou", error: `API key required. Sign up at ${SIGNUP_URL}` });
+            return;
+          }
+          const p = prefsState.get();
+          const wp = WEIGHT_PRESETS[p.weightPreset] || WEIGHT_PRESETS.vibe;
+          const effectiveScope = discoverActiveTab === "manga" ? "manga" : "anime";
+          const seeds = extractWatchlistSeeds(p);
+          if (seeds.positiveIds.length === 0) {
+            if (autoFallback && p.discoverShowSemantic) {
+              pushDiscoverPatch({ loading: false, positiveSeeds: [], negativeSeeds: [], excludedCount: 0, fallbackToMode: "semantic" });
+            } else {
+              pushDiscoverPatch({ loading: false, resultMode: "foryou", positiveSeeds: [], negativeSeeds: [], excludedCount: 0, results: [], error: "No AniList ratings found yet. Log into AniList or adjust 'Positive Min Score' in Settings \u2192 Seeds." });
+            }
+            return;
+          }
+          pushDiscoverPatch({ loading: true, resultMode: "foryou", error: "", status: "", positiveSeeds: seeds.positiveDisplay, negativeSeeds: seeds.negativeDisplay, excludedCount: seeds.excludeIds.length });
+          try {
+            const body = {
+              seed_work_ids: seeds.positiveIds,
+              exclude_same_franchise: p.excludeSameFranchise,
+              include_adult: p.includeNsfw,
+              use_tags: p.useTags,
+              required_ids: ["anilist"],
+              target_scope: effectiveScope,
+              weights: { story: wp.story, vibe: wp.vibe, strengths: wp.strengths },
+              limit: p.recLimit
+            };
+            if (seeds.negativeIds.length > 0) body.negative_work_ids = seeds.negativeIds;
+            if (seeds.excludeIds.length > 0 && p.excludeWatched) body.exclude_ids = seeds.excludeIds;
+            if (effectiveScope === "manga") body.catalog = "all_sfw";
+            if (p.recMinScore > 0) body.scope = { min_score: p.recMinScore, required_ids: ["anilist"] };
+            const data = yield client.request("POST", "/v2/recommend", { body });
+            const raw = Array.isArray(data == null ? void 0 : data.recommendations) ? data.recommendations : Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
+            const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
+            if (items.length === 0 && autoFallback && p.discoverShowSemantic) {
+              pushDiscoverPatch({ loading: false, resultMode: "foryou", results: [], status: "", error: "", fallbackToMode: "semantic" });
+              return;
+            }
+            pushDiscoverPatch({ loading: false, resultMode: "foryou", results: items, error: "", status: `${items.length} personalized pick${items.length === 1 ? "" : "s"} (+${seeds.positiveIds.length} / \u2212${seeds.negativeIds.length} seeds)` });
+            void refreshBalance(true);
+          } catch (err) {
+            if (autoFallback && p.discoverShowSemantic) {
+              pushDiscoverPatch({ loading: false, resultMode: "foryou", error: "", fallbackToMode: "semantic" });
+            } else {
+              pushDiscoverPatch({ loading: false, resultMode: "foryou", error: formatSdkError(err) });
+            }
+          }
+        });
       }
       let checkDiscoverTabsFn = null;
       discoverWebview.channel.on("discover-ready", () => {
+        var _a2, _b;
         const p = prefsState.get();
         discoverVisible = setWebviewVisible(
           discoverWebview,
@@ -2403,8 +3102,8 @@ function applyTheme(theme) {
         const localSeeds = extractWatchlistSeeds(p);
         const shouldFallback = localSeeds.positiveIds.length === 0 && p.discoverShowSemantic;
         pushDiscoverPatch({
-          hasKey: Boolean(getStoredApiKey()),
-          badge: balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : getStoredApiKey() ? "Connected" : "Key Required",
+          hasKey: hasBackendReady(),
+          badge: isLocalMode() ? localStatusInfo.get() ? `Local \xB7 ${fmtNum(((_b = (_a2 = localStatusInfo.get()) == null ? void 0 : _a2.store) == null ? void 0 : _b.works_count) || 0)} works` : "Local Offline" : balanceInfo.get() ? formatBalanceBadge(balanceInfo.get()) : getStoredApiKey() ? "Connected" : "Key Required",
           scope: effectiveDiscoverScope,
           localCount: getLocalAniListIds().rawIds.length,
           localOnly: p.defaultLocalOnly,
@@ -2417,7 +3116,8 @@ function applyTheme(theme) {
           tabs: { foryou: p.discoverShowForYou, scenes: p.discoverShowScenes, semantic: p.discoverShowSemantic },
           theme: buildThemePayload(p)
         });
-        if (getStoredApiKey() && !balanceInfo.get()) void refreshBalance(true);
+        if (isLocalMode() && !localStatusInfo.get()) void refreshLocalStatus(true);
+        else if (getStoredApiKey() && !balanceInfo.get()) void refreshBalance(true);
       });
       discoverWebview.channel.on("open-settings", (payload) => openSettingsInTray((payload == null ? void 0 : payload.tab) || "account"));
       discoverWebview.channel.on("open-entry", (payload) => {
@@ -2427,7 +3127,7 @@ function applyTheme(theme) {
       discoverWebview.channel.on("run-foryou", () => {
         void runForYouSeedsInDiscover(true);
       });
-      discoverWebview.channel.on("run-discover", async (payload) => {
+      discoverWebview.channel.on("run-discover", (payload) => __async(null, null, function* () {
         const client = makeClient();
         const mode = (payload == null ? void 0 : payload.mode) === "scenes" ? "scenes" : "semantic";
         if (!client) {
@@ -2446,7 +3146,7 @@ function applyTheme(theme) {
         pushDiscoverPatch({ loading: true, resultMode: mode, error: "", status: "", answer: "" });
         try {
           if (mode === "scenes") {
-            const data = await client.advancedSearch(q, { limit: p.searchLimit, granularity: "scene" });
+            const data = yield client.advancedSearch(q, { limit: p.searchLimit, granularity: "scene" });
             const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
             const items = raw.map(sanitizeSceneItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
             pushDiscoverPatch({ loading: false, resultMode: "scenes", results: items, error: "", status: `${items.length} timestamped scene${items.length === 1 ? "" : "s"} found` });
@@ -2460,8 +3160,8 @@ function applyTheme(theme) {
               }
               workIds = lib.prefixed;
             }
-            const data = await client.request("POST", "/v2/search", {
-              body: { question: q, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.useRerank, answer: p.includeAnswer, expand_franchise: p.expandFranchise, scope: buildSearchScope(effectiveDiscoverScope, nsfw, workIds) }
+            const data = yield client.request("POST", "/v2/search", {
+              body: { question: q, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.engineMode === "local" ? p.localRerankEnabled : p.useRerank, answer: p.includeAnswer, expand_franchise: p.expandFranchise, scope: buildSearchScope(effectiveDiscoverScope, nsfw, workIds) }
             });
             const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
             const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
@@ -2478,7 +3178,7 @@ function applyTheme(theme) {
         } catch (err) {
           pushDiscoverPatch({ loading: false, resultMode: mode, error: formatSdkError(err) });
         }
-      });
+      }));
       wireRecsWebview(animeRecsWebview);
       wireRecsWebview(mangaRecsWebview);
       const discoverSync = attachDiscoverTabSync(ctx, {
@@ -2496,53 +3196,57 @@ function applyTheme(theme) {
       attachAnimeBottomLazyObserver(ctx, () => {
         const p = prefsState.get();
         const sectionEnabled = p.recsMode !== "seanime_only" && (activeMediaKind === "manga" ? p.enableMangaRecs : p.enableAnimeRecs);
-        if (activeMediaId > 0 && p.autoLoadAnimeRecs && sectionEnabled && !activeMediaLoaded && getStoredApiKey()) {
+        if (activeMediaId > 0 && p.autoLoadAnimeRecs && sectionEnabled && !activeMediaLoaded && hasBackendReady()) {
           void loadInlineAnimeRecs(activeMediaId, false);
         }
       });
       const searchIntegration = attachSearchPageIntegration(ctx, {
         isEnabled: () => prefsState.get().enableSearchPage,
         isScenesEnabled: () => prefsState.get().discoverShowScenes,
-        hasKey: () => Boolean(getStoredApiKey()),
+        hasKey: () => hasBackendReady(),
         getShowMatchBadge: () => prefsState.get().showMatchBadge,
         getAccentColor: () => ACCENT_PRESETS[prefsState.get().accentPreset] || ACCENT_PRESETS.indigo,
         onRequireKey: () => openSettingsInTray("account"),
         onOpenEntry: (aid, typeHint) => openMediaRoute(aid, typeHint),
-        async onRunSemantic(filters) {
-          const client = makeClient();
-          if (!client) return { items: [], error: `API key required. Sign up at ${SIGNUP_URL}` };
-          const p = prefsState.get();
-          const scopeType = filters.mediaType || p.searchScope;
-          const nsfw = filters.adult !== void 0 ? filters.adult : p.includeNsfw;
-          const scope = buildSearchScope(scopeType, nsfw);
-          if (filters.minScore && filters.minScore > 0) scope.min_score = filters.minScore;
-          if (filters.genres && filters.genres.length > 0) scope.genres = filters.genres;
-          if (filters.tags && filters.tags.length > 0) scope.tags = filters.tags;
-          try {
-            const data = await client.request("POST", "/v2/search", {
-              body: { question: filters.query, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.useRerank, answer: false, expand_franchise: p.expandFranchise, scope }
-            });
-            const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
-            const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
-            void refreshBalance(true);
-            return { items, status: `${items.length} ${scopeType === "all" ? "" : scopeType + " "}semantic match${items.length === 1 ? "" : "es"}` };
-          } catch (err) {
-            return { items: [], error: formatSdkError(err) };
-          }
+        onRunSemantic(filters) {
+          return __async(this, null, function* () {
+            const client = makeClient();
+            if (!client) return { items: [], error: `API key required. Sign up at ${SIGNUP_URL}` };
+            const p = prefsState.get();
+            const scopeType = filters.mediaType || p.searchScope;
+            const nsfw = filters.adult !== void 0 ? filters.adult : p.includeNsfw;
+            const scope = buildSearchScope(scopeType, nsfw);
+            if (filters.minScore && filters.minScore > 0) scope.min_score = filters.minScore;
+            if (filters.genres && filters.genres.length > 0) scope.genres = filters.genres;
+            if (filters.tags && filters.tags.length > 0) scope.tags = filters.tags;
+            try {
+              const data = yield client.request("POST", "/v2/search", {
+                body: { question: filters.query, limit: p.searchLimit, mode: p.searchMode, nsfw, rerank: p.engineMode === "local" ? p.localRerankEnabled : p.useRerank, answer: false, expand_franchise: p.expandFranchise, scope }
+              });
+              const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
+              const items = raw.map(sanitizeCardItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
+              void refreshBalance(true);
+              return { items, status: `${items.length} ${scopeType === "all" ? "" : scopeType + " "}semantic match${items.length === 1 ? "" : "es"}` };
+            } catch (err) {
+              return { items: [], error: formatSdkError(err) };
+            }
+          });
         },
-        async onRunScenes(query) {
-          const client = makeClient();
-          if (!client) return { items: [], error: `API key required. Sign up at ${SIGNUP_URL}` };
-          const p = prefsState.get();
-          try {
-            const data = await client.advancedSearch(query, { limit: p.searchLimit, granularity: "scene" });
-            const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
-            const items = raw.map(sanitizeSceneItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
-            void refreshBalance(true);
-            return { items, status: `${items.length} timestamped scene${items.length === 1 ? "" : "s"}` };
-          } catch (err) {
-            return { items: [], error: formatSdkError(err) };
-          }
+        onRunScenes(query) {
+          return __async(this, null, function* () {
+            const client = makeClient();
+            if (!client) return { items: [], error: `API key required. Sign up at ${SIGNUP_URL}` };
+            const p = prefsState.get();
+            try {
+              const data = yield client.advancedSearch(query, { limit: p.searchLimit, granularity: "scene" });
+              const raw = Array.isArray(data == null ? void 0 : data.results) ? data.results : [];
+              const items = raw.map(sanitizeSceneItem).filter((x) => Number((x == null ? void 0 : x.anilist_id) || 0) > 0);
+              void refreshBalance(true);
+              return { items, status: `${items.length} timestamped scene${items.length === 1 ? "" : "s"}` };
+            } catch (err) {
+              return { items: [], error: formatSdkError(err) };
+            }
+          });
         }
       });
       refreshSearchPageFn = () => searchIntegration.refresh();
@@ -2556,19 +3260,30 @@ function applyTheme(theme) {
           syncActiveRoute(initial.pathname, initial.searchParams);
           searchIntegration.onRouteChange(initial.pathname);
         }
-      } catch {
+      } catch (e) {
       }
       tray.onOpen(() => {
-        if (getStoredApiKey()) void refreshBalance(true);
+        if (isLocalMode()) {
+          const autoDir = resolveInstallDir();
+          if (autoDir && findBootstrapScript(autoDir) && autoDir !== prefsState.get().localInstallDir) {
+            updatePrefs({ localInstallDir: autoDir });
+          }
+          void refreshLocalStatus(true);
+          if (autoDir && findBootstrapScript(autoDir) && !localHwInfo.get()) {
+            detectLocalHardware();
+          }
+        } else if (getStoredApiKey()) {
+          void refreshBalance(true);
+        }
       });
       const similarBtn = ctx.action.newAnimePageButton({ label: "Similar (AAR)", intent: "primary-subtle", tooltipText: "Load & scroll to AAR Recommendations" });
       similarBtn.onClick(({ media }) => {
-        var _a, _b, _c;
-        if (!getStoredApiKey()) {
+        var _a2, _b, _c;
+        if (!hasBackendReady()) {
           openSettingsInTray("account");
           return;
         }
-        const title = ((_a = media == null ? void 0 : media.title) == null ? void 0 : _a.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
+        const title = ((_a2 = media == null ? void 0 : media.title) == null ? void 0 : _a2.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
         activeMediaId = media.id;
         activeMediaKind = "anime";
         activeMediaTitle = title;
@@ -2583,18 +3298,18 @@ function applyTheme(theme) {
       });
       const searchAnimeBtn = ctx.action.newAnimePageButton({ label: "Search in Anime (AAR)", intent: "gray-subtle", tooltipText: "Find timestamped scenes or ask lore inside this anime" });
       searchAnimeBtn.onClick(({ media }) => {
-        var _a, _b, _c;
-        const title = ((_a = media == null ? void 0 : media.title) == null ? void 0 : _a.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
+        var _a2, _b, _c;
+        const title = ((_a2 = media == null ? void 0 : media.title) == null ? void 0 : _a2.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
         openScopedModal(media.id, title, null);
       });
       const mangaSimilarBtn = ctx.action.newMangaPageButton({ label: "Similar (AAR)", intent: "primary-subtle", tooltipText: "Load & scroll to AAR Manga Recommendations" });
       mangaSimilarBtn.onClick(({ media }) => {
-        var _a, _b, _c;
-        if (!getStoredApiKey()) {
+        var _a2, _b, _c;
+        if (!hasBackendReady()) {
           openSettingsInTray("account");
           return;
         }
-        const title = ((_a = media == null ? void 0 : media.title) == null ? void 0 : _a.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
+        const title = ((_a2 = media == null ? void 0 : media.title) == null ? void 0 : _a2.userPreferred) || ((_b = media == null ? void 0 : media.title) == null ? void 0 : _b.english) || ((_c = media == null ? void 0 : media.title) == null ? void 0 : _c.romaji) || `AniList #${media.id}`;
         activeMediaId = media.id;
         activeMediaKind = "manga";
         activeMediaTitle = title;
@@ -2609,8 +3324,8 @@ function applyTheme(theme) {
       });
       const epCardAction = ctx.action.newEpisodeCardContextMenuItem({ label: "Search This Episode (AAR)" });
       epCardAction.onClick(({ episode }) => {
-        var _a, _b, _c, _d, _e;
-        const mid = Number(((_a = episode == null ? void 0 : episode.baseAnime) == null ? void 0 : _a.id) || activeMediaId || 0);
+        var _a2, _b, _c, _d, _e;
+        const mid = Number(((_a2 = episode == null ? void 0 : episode.baseAnime) == null ? void 0 : _a2.id) || activeMediaId || 0);
         const title = ((_c = (_b = episode == null ? void 0 : episode.baseAnime) == null ? void 0 : _b.title) == null ? void 0 : _c.userPreferred) || ((_e = (_d = episode == null ? void 0 : episode.baseAnime) == null ? void 0 : _d.title) == null ? void 0 : _e.english) || activeMediaTitle || "";
         const epNum = Number((episode == null ? void 0 : episode.episodeNumber) || 0);
         openScopedModal(mid, title, epNum > 0 ? epNum : null);
@@ -2619,9 +3334,9 @@ function applyTheme(theme) {
       for (const gridType of ["library", "onlinestream", "torrentstream"]) {
         const gridItem = ctx.action.newEpisodeGridItemMenuItem({ label: "Search This Episode (AAR)", type: gridType });
         gridItem.onClick(({ episode }) => {
-          var _a, _b, _c;
+          var _a2, _b, _c;
           const epAny = episode;
-          const mid = Number(((_a = epAny == null ? void 0 : epAny.baseAnime) == null ? void 0 : _a.id) || activeMediaId || 0);
+          const mid = Number(((_a2 = epAny == null ? void 0 : epAny.baseAnime) == null ? void 0 : _a2.id) || activeMediaId || 0);
           const title = ((_c = (_b = epAny == null ? void 0 : epAny.baseAnime) == null ? void 0 : _b.title) == null ? void 0 : _c.userPreferred) || activeMediaTitle || "";
           const epNum = Number((epAny == null ? void 0 : epAny.episodeNumber) || 0);
           openScopedModal(mid, title, epNum > 0 ? epNum : null);
@@ -2674,7 +3389,7 @@ function applyTheme(theme) {
               ctx.playback.seekTo(secs);
               ctx.toast.success(`Jumped to ${s.timestamp_range.split("-")[0].trim()}`);
               episodeModal.close();
-            } catch {
+            } catch (e) {
               ctx.toast.warning("Could not seek current player.");
             }
           }) : "";
@@ -2719,35 +3434,108 @@ function applyTheme(theme) {
           ]
         });
       });
-      async function verifyAndSaveKey() {
-        const key = (apiKeyInput.current || "").trim();
-        if (!key) {
-          errorMsg.set(`Paste your API key from ${DASHBOARD_URL}`);
-          tray.update();
-          return;
-        }
-        loading.set(true);
-        errorMsg.set("");
-        statusMsg.set("");
-        try {
-          const client = new AARClient({ apiKey: key, timeoutMs: 0, fetch: adaptedFetch });
-          const snap = await client.getBalance();
-          $storage.set(STORAGE_API_KEY, key);
-          apiKeyState.set(key);
-          balanceInfo.set(snap);
-          const badge = formatBalanceBadge(snap);
-          statusMsg.set(`Connected \u2014 ${badge}`);
-          ctx.toast.success(`AAR connected (${badge}).`);
-          pushDiscoverPatch({ hasKey: true, badge, localCount: getLocalAniListIds().rawIds.length });
-          pushRecsPatch({ hasKey: true });
-        } catch (err) {
-          errorMsg.set(formatSdkError(err));
-          ctx.toast.error("Failed to verify AAR API key.");
-        } finally {
-          loading.set(false);
-          tray.update();
-        }
+      function verifyAndSaveKey() {
+        return __async(this, null, function* () {
+          const key = (apiKeyInput.current || "").trim();
+          if (!key) {
+            errorMsg.set(`Paste your API key from ${DASHBOARD_URL}`);
+            tray.update();
+            return;
+          }
+          loading.set(true);
+          errorMsg.set("");
+          statusMsg.set("");
+          try {
+            const client = new AARClient({ apiKey: key, timeoutMs: 0, fetch: adaptedFetch });
+            const snap = yield client.getBalance();
+            $storage.set(STORAGE_API_KEY, key);
+            apiKeyState.set(key);
+            balanceInfo.set(snap);
+            const badge = formatBalanceBadge(snap);
+            statusMsg.set(`Connected \u2014 ${badge}`);
+            ctx.toast.success(`AAR connected (${badge}).`);
+            pushDiscoverPatch({ hasKey: true, badge, localCount: getLocalAniListIds().rawIds.length });
+            pushRecsPatch({ hasKey: true });
+          } catch (err) {
+            errorMsg.set(formatSdkError(err));
+            ctx.toast.error("Failed to verify AAR API key.");
+          } finally {
+            loading.set(false);
+            tray.update();
+          }
+        });
       }
+      const onLocalCheck = ctx.eventHandler("aar-local-check", () => {
+        void refreshLocalStatus(false);
+      });
+      const onLocalSync = ctx.eventHandler("aar-local-sync", () => {
+        void syncLibraryToLocalIndex();
+      });
+      const onLocalProbe = ctx.eventHandler("aar-local-probe", () => {
+        void detectLocalHardware();
+      });
+      const onLocalSetup = ctx.eventHandler("aar-local-setup", () => {
+        void autoSetupLocalEngine();
+      });
+      const onLocalStart = ctx.eventHandler("aar-local-start", () => {
+        startManagedLocalServer();
+      });
+      const onLocalStop = ctx.eventHandler("aar-local-stop", () => {
+        void stopManagedLocalServer();
+      });
+      const onLocalResetAi = ctx.eventHandler("aar-local-reset-ai", () => {
+        void resetLocalAiDefaults();
+      });
+      const onLocalUnload = ctx.eventHandler("aar-local-unload", () => {
+        localSidecarCall("POST", "/local/unload", {}).then(
+          () => {
+            statusMsg.set("Local model unloaded from RAM/VRAM.");
+            return refreshLocalStatus(true);
+          },
+          (err) => {
+            errorMsg.set(formatSdkError(err));
+            tray.update();
+          }
+        );
+      });
+      const onLocalDownload = ctx.eventHandler("aar-local-dl", () => {
+        const p = prefsState.get();
+        localBusy.set(true);
+        errorMsg.set("");
+        statusMsg.set(`Downloading Embed ${p.localEmbedSize}/${p.localEmbedPrecision}${p.localRerankEnabled ? " + Rerank" : ""}...`);
+        tray.update();
+        localSidecarCall("POST", "/local/download", { kind: "embed", size: p.localEmbedSize, precision: p.localEmbedPrecision }, 600).then(
+          (r) => {
+            if (!p.localRerankEnabled) {
+              statusMsg.set(`Downloaded Embed ${(r == null ? void 0 : r.variant) || p.localEmbedSize} to local cache.`);
+              return null;
+            }
+            return localSidecarCall("POST", "/local/download", { kind: "rerank", size: p.localRerankSize, precision: p.localRerankPrecision }, 600).then(
+              (rr) => {
+                statusMsg.set(`Downloaded Embed ${r == null ? void 0 : r.variant} + Rerank ${rr == null ? void 0 : rr.variant} to local cache.`);
+              }
+            );
+          },
+          (err) => {
+            errorMsg.set(`Model download failed: ${formatSdkError(err)}`);
+          }
+        ).then(() => {
+          localBusy.set(false);
+          tray.update();
+        });
+      });
+      const onLocalClear = ctx.eventHandler("aar-local-clear", () => {
+        localSidecarCall("POST", "/local/clear", {}).then(
+          () => {
+            statusMsg.set("Local index cleared.");
+            return refreshLocalStatus(true);
+          },
+          (err) => {
+            errorMsg.set(formatSdkError(err));
+            tray.update();
+          }
+        );
+      });
       const onSubAccount = ctx.eventHandler("aar-sub-account", () => {
         settingsSubTab.set("account");
         tray.update();
@@ -2785,7 +3573,7 @@ function applyTheme(theme) {
         tray.update();
       });
       const onResetPrefs = ctx.eventHandler("aar-reset-prefs", () => {
-        updatePrefs({ ...DEFAULT_PREFS });
+        updatePrefs(__spreadValues({}, DEFAULT_PREFS));
         statusMsg.set("Defaults restored.");
       });
       const onJumpDiscover = ctx.eventHandler("aar-jump-discover", () => {
@@ -2801,7 +3589,7 @@ function applyTheme(theme) {
         openScopedModal(playingMediaId || activeMediaId, playingMediaTitle || activeMediaTitle, playingEpisodeNumber || null);
       });
       tray.render(() => {
-        var _a, _b;
+        var _a2, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k;
         const p = prefsState.get();
         const hasKey = Boolean(apiKeyState.get());
         const sub = settingsSubTab.get();
@@ -2852,38 +3640,213 @@ function applyTheme(theme) {
         else if (statusMsg.get()) notices.push(tray.text({ text: statusMsg.get(), style: { fontSize: "11px", color: "#6ee7b7" } }));
         let subBody = [];
         if (sub === "account") {
-          const balanceBlock = bal ? bal.quota_tracked === false ? [tray.div({ style: { padding: "11px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" }, items: [tray.flex({ direction: "row", style: { alignItems: "center", justifyContent: "space-between" }, items: [tray.text({ text: `${bal.tier_name || "Admin"} \xB7 Unlimited`, style: { fontSize: "12.5px", fontWeight: "600", color: "#6ee7b7" } }), tray.button({ label: "Refresh", size: "xs", intent: "gray-subtle", onClick: onRefreshBalance })] })] })] : [
-            tray.div({
-              style: { padding: "11px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" },
-              items: [
-                tray.stack({
-                  gap: 2,
-                  style: { gap: "8px" },
+          const modePicker = pillGroup("engine-mode", "Engine Mode (Official aarecords SDK)", [
+            { label: "Cloud API", value: "cloud" },
+            { label: "Local Offline", value: "local" }
+          ], p.engineMode, (v) => {
+            updatePrefs({ engineMode: v });
+            errorMsg.set("");
+            if (v === "local") {
+              const autoDir = resolveInstallDir();
+              if (autoDir && findBootstrapScript(autoDir) && autoDir !== prefsState.get().localInstallDir) {
+                updatePrefs({ localInstallDir: autoDir });
+              }
+              pushDiscoverPatch({ hasKey: true, badge: "Local Offline" });
+              pushRecsPatch({ hasKey: true });
+              void refreshLocalStatus(true);
+              if (autoDir && findBootstrapScript(autoDir) && !localHwInfo.get()) {
+                detectLocalHardware();
+              }
+            } else {
+              const hk = Boolean(getStoredApiKey());
+              pushDiscoverPatch({ hasKey: hk, badge: hk ? "Connected" : "Key Required" });
+              pushRecsPatch({ hasKey: hk });
+              if (hk) void refreshBalance(true);
+            }
+          });
+          if (p.engineMode === "local") {
+            const lst = localStatusInfo.get();
+            const hwPkg = localHwInfo.get() || (((_a2 = lst == null ? void 0 : lst.models) == null ? void 0 : _a2.hardware) ? { hardware: lst.models.hardware, model_fit: lst.models.model_fit, install_spec: lst.models.install_spec } : null);
+            const fit = (hwPkg == null ? void 0 : hwPkg.model_fit) || (hwPkg == null ? void 0 : hwPkg.fit);
+            const hw = hwPkg == null ? void 0 : hwPkg.hardware;
+            const setupPct = localSetupPct.get();
+            const setupLogTxt = localSetupLog.get();
+            const fbReason = String(((_b = lst == null ? void 0 : lst.models) == null ? void 0 : _b.fallback_reason) || "");
+            const dimOpts = p.localEmbedSize === "4b" ? [{ label: "1024", value: 1024 }, { label: "2560", value: 2560 }] : [{ label: "512", value: 512 }, { label: "1024", value: 1024 }];
+            const hwCards = [];
+            if (hw) {
+              hwCards.push(
+                tray.div({
+                  style: { padding: "8px 10px", borderRadius: "8px", backgroundColor: "#0c0c10", border: (fit == null ? void 0 : fit.fits_gpu) ? "1px solid rgba(52,211,153,0.28)" : "1px solid rgba(251,191,36,0.28)" },
                   items: [
-                    tray.flex({ direction: "row", style: { alignItems: "center", justifyContent: "space-between" }, items: [tray.flex({ direction: "row", style: { alignItems: "center", gap: "7px" }, items: [tray.text({ text: String(bal.tier_name || bal.tier), style: { fontSize: "12.5px", fontWeight: "600", color: "#fafafa" } }), tray.span({ text: String(bal.subscription_status || "active"), style: { fontSize: "10px", fontWeight: "500", padding: "1px 6px", borderRadius: "999px", backgroundColor: "rgba(16,185,129,0.14)", color: "#6ee7b7" } })] }), tray.button({ label: "Refresh", size: "xs", intent: "gray-subtle", style: { height: "24px", fontSize: "11px", padding: "0 9px", borderRadius: "6px", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }, onClick: onRefreshBalance })] }),
-                    tray.flex({ direction: "row", style: { gap: "7px" }, items: [renderMetricTile("Normal Quota", fmtNum((_a = bal.total_normal_available) != null ? _a : bal.normal_quota_remaining), `of ${fmtNum(bal.normal_quota_max)}`), renderMetricTile("Advanced / Lore", fmtNum((_b = bal.total_advanced_available) != null ? _b : bal.advanced_quota_remaining), `of ${fmtNum(bal.advanced_quota_max)}`)] }),
-                    tray.flex({ direction: "row", style: { gap: "7px" }, items: [renderMetricTile("PAYG Wallet", `$${Number(bal.payg_balance_usd || 0).toFixed(2)}`, `~${fmtNum(bal.payg_equivalent_normal_requests)} Normal`, Number(bal.payg_balance_usd || 0) > 0 ? "#6ee7b7" : "#f4f4f5"), Number(bal.bonus_normal_remaining || 0) > 0 ? renderMetricTile("Bonus Credits", fmtNum(bal.bonus_normal_remaining), "Normal pool", "#fcd34d") : renderMetricTile("Reset Window", bal.days_remaining != null ? `${bal.days_remaining}d` : "Never", bal.rate_limits ? `${bal.rate_limits.rps} rps \xB7 ${bal.rate_limits.rpm} rpm` : "Live balance")] })
+                    tray.stack({
+                      gap: 1,
+                      style: { gap: "3px" },
+                      items: [
+                        tray.text({ text: `GPU: ${(fit == null ? void 0 : fit.gpu_name) || "None"} (${(_c = fit == null ? void 0 : fit.available_vram_gb) != null ? _c : 0} GB VRAM) \xB7 RAM: ${(_d = hw == null ? void 0 : hw.ram_gb) != null ? _d : 0} GB \xB7 Free: ${(_e = hw == null ? void 0 : hw.disk_free_gb) != null ? _e : 0} GB`, style: { fontSize: "10.5px", color: "#e4e4e7", fontWeight: "500" } }),
+                        tray.text({ text: `Decision: ${(fit == null ? void 0 : fit.fits_gpu) ? "GPU Ready (" + String((fit == null ? void 0 : fit.recommended_device) || "").toUpperCase() + ")" : "CPU Fallback"} \xB7 Wheel: ${String(((_f = hwPkg == null ? void 0 : hwPkg.install_spec) == null ? void 0 : _f.flavor) || "cpu").toUpperCase()}`, style: { fontSize: "10px", color: (fit == null ? void 0 : fit.fits_gpu) ? "#6ee7b7" : "#fcd34d" } }),
+                        ...(fit == null ? void 0 : fit.reason) ? [tray.text({ text: String(fit.reason), style: { fontSize: "9.5px", color: "#9ca3af" } })] : []
+                      ]
+                    })
                   ]
                 })
-              ]
-            })
-          ] : [];
-          subBody = [
-            ...balanceBlock,
-            tray.div({ className: "aar-input", items: [tray.input({ label: "API Key", placeholder: "aar_live_...", fieldRef: apiKeyInput })] }),
-            tray.flex({
-              direction: "row",
-              style: { alignItems: "center", justifyContent: "space-between", gap: "8px" },
-              items: [
-                tray.text({ text: `${fmtNum(libCount)} local anime matched`, style: { fontSize: "11px", color: "#71717a" } }),
-                tray.flex({ direction: "row", style: { gap: "6px" }, items: [...hasKey ? [tray.button({ label: "Clear", size: "sm", intent: "gray-subtle", onClick: onClearKey, style: { height: "30px", padding: "0 12px", borderRadius: "7px", backgroundColor: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#a1a1aa" } })] : [], tray.button({ label: loading.get() ? "Verifying..." : hasKey ? "Update Key" : "Connect", size: "sm", intent: "primary", loading: loading.get(), onClick: onSaveKey, style: { height: "30px", padding: "0 14px", borderRadius: "7px" } })] })
-              ]
-            }),
-            tray.div({
-              style: { borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: "8px" },
-              items: [tray.flex({ direction: "row", style: { justifyContent: "space-between" }, items: [tray.anchor({ text: "Get free key", href: SIGNUP_URL, target: "_blank", style: { fontSize: "11px", color: "#a5b4fc", textDecoration: "none" } }), tray.anchor({ text: "Dashboard", href: DASHBOARD_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } }), tray.anchor({ text: "Plans & Pro+", href: PRICING_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } })] })]
-            })
-          ];
+              );
+            }
+            if (fbReason) {
+              hwCards.push(tray.text({ text: `Auto-fallback active: ${fbReason}`, style: { fontSize: "10px", color: "#fcd34d" } }));
+            }
+            subBody = [
+              modePicker,
+              tray.div({
+                style: { padding: "10px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" },
+                items: [
+                  tray.stack({
+                    gap: 2,
+                    style: { gap: "6px" },
+                    items: [
+                      tray.flex({
+                        direction: "row",
+                        style: { alignItems: "center", justifyContent: "space-between" },
+                        items: [
+                          tray.text({ text: lst ? `Online \xB7 ${fmtNum(((_g = lst == null ? void 0 : lst.store) == null ? void 0 : _g.works_count) || 0)} works` : localServerRunning.get() ? "Starting Server..." : "Local Sidecar Offline", style: { fontSize: "12px", fontWeight: "600", color: lst ? "#6ee7b7" : "#fcd34d" } }),
+                          tray.text({ text: ((_h = lst == null ? void 0 : lst.models) == null ? void 0 : _h.active_embed_backend) || p.localVectorBackend.toUpperCase(), style: { fontSize: "10.5px", color: "#9ca3af" } })
+                        ]
+                      }),
+                      ...setupPct > 0 || setupLogTxt ? [
+                        tray.text({ text: `[${setupPct}% ${localSetupStage.get() || "setup"}] ${setupLogTxt}`, style: { fontSize: "9.5px", color: setupPct >= 100 ? "#6ee7b7" : "#a5b4fc", fontFamily: "ui-monospace, monospace" } })
+                      ] : []
+                    ]
+                  })
+                ]
+              }),
+              ...hwCards,
+              tray.div({ className: "aar-input", items: [tray.input({ label: "Local Engine Dir (venv + models stored here, away from C:)", placeholder: "e.g. O:\\aar-local or aar-seanime\\local-engine", fieldRef: localInstallDirInput })] }),
+              tray.flex({
+                direction: "row",
+                style: { gap: "6px" },
+                items: [
+                  tray.button({ label: "Detect GPU", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalProbe, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                  tray.button({ label: "Auto-Setup Env & Model", size: "xs", intent: "primary", loading: localBusy.get(), onClick: onLocalSetup, style: { flex: "1.4", height: "28px", borderRadius: "7px" } })
+                ]
+              }),
+              tray.flex({
+                direction: "row",
+                style: { gap: "6px" },
+                items: [
+                  localServerRunning.get() || Boolean(lst) ? tray.button({ label: "Stop Server", size: "xs", intent: "alert-subtle", onClick: onLocalStop, style: { flex: "1", height: "28px", borderRadius: "7px" } }) : tray.button({ label: "Start Server", size: "xs", intent: "primary-subtle", onClick: onLocalStart, style: { flex: "1", height: "28px", borderRadius: "7px" } }),
+                  tray.button({ label: "Download Model", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalDownload, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } })
+                ]
+              }),
+              tray.div({ className: "aar-input", items: [tray.input({ label: "Local Sidecar URL", placeholder: "http://127.0.0.1:43220", fieldRef: localUrlInput })] }),
+              tray.flex({
+                direction: "row",
+                style: { gap: "6px" },
+                items: [
+                  tray.button({ label: "Check Status", size: "xs", intent: "gray-subtle", loading: localBusy.get(), onClick: onLocalCheck, style: { flex: "1", height: "28px", borderRadius: "7px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                  tray.button({ label: "Sync AniList \u2192 Local", size: "xs", intent: "primary", loading: localBusy.get(), onClick: onLocalSync, style: { flex: "1", height: "28px", borderRadius: "7px" } })
+                ]
+              }),
+              pillGroup("loc-mb", "AI Backend", [{ label: "Auto", value: "auto" }, { label: "Neural (AAR)", value: "aar_local" }, { label: "Instant Hash (0MB)", value: "lexical_hash" }], p.localModelBackend, (v) => {
+                void applyConfigToLocalServer({ localModelBackend: v });
+              }),
+              pillGroup("loc-sz", "Embed Model Size (AAR-AnimeEmbed)", [{ label: "0.6B (Fast)", value: "0.6b" }, { label: "4B (6.5GB+ VRAM)", value: "4b" }], p.localEmbedSize, (v) => {
+                const nextDim = v === "4b" ? p.localEmbedDim === 2560 ? 2560 : 1024 : p.localEmbedDim === 1024 ? 1024 : 512;
+                void applyConfigToLocalServer({ localEmbedSize: v, localEmbedDim: nextDim });
+              }),
+              pillGroup("loc-pr", "Embed Precision", [{ label: "FP16", value: "fp16" }, { label: "FP8", value: "fp8" }], p.localEmbedPrecision, (v) => {
+                void applyConfigToLocalServer({ localEmbedPrecision: v });
+              }),
+              pillGroup("loc-dim", "Vector Dimension (Matryoshka)", dimOpts, p.localEmbedDim, (v) => {
+                void applyConfigToLocalServer({ localEmbedDim: v });
+              }),
+              pillGroup("loc-ctx", "Context Length Limit (chars)", [{ label: "512", value: 512 }, { label: "1024", value: 1024 }, { label: "2048", value: 2048 }, { label: "4096", value: 4096 }], p.localMaxContextChars, (v) => {
+                void applyConfigToLocalServer({ localMaxContextChars: v });
+              }),
+              pillGroup("loc-qctx", "Query Length Limit (chars)", [{ label: "192", value: 192 }, { label: "384", value: 384 }, { label: "768", value: 768 }], p.localMaxQueryChars, (v) => {
+                void applyConfigToLocalServer({ localMaxQueryChars: v });
+              }),
+              pillGroup("loc-bs", "Batch Size", [{ label: "2", value: 2 }, { label: "4", value: 4 }, { label: "8", value: 8 }, { label: "16", value: 16 }, { label: "32", value: 32 }], p.localBatchSize, (v) => {
+                void applyConfigToLocalServer({ localBatchSize: v });
+              }),
+              pillGroup("loc-idle", "Auto-Free VRAM When Idle", [{ label: "Off", value: 0 }, { label: "2m", value: 120 }, { label: "5m", value: 300 }, { label: "10m", value: 600 }, { label: "30m", value: 1800 }], p.localIdleUnloadSeconds, (v) => {
+                void applyConfigToLocalServer({ localIdleUnloadSeconds: v });
+              }),
+              pillGroup("loc-mode", "Search Fusion Mode", [{ label: "Hybrid", value: "hybrid" }, { label: "Vector", value: "vector" }, { label: "Keyword", value: "keyword" }], p.localDefaultMode, (v) => {
+                void applyConfigToLocalServer({ localDefaultMode: v });
+              }),
+              pillGroup("loc-dw", "Semantic / Keyword Weight", [{ label: "90/10", value: 0.9 }, { label: "72/28", value: 0.72 }, { label: "50/50", value: 0.5 }], p.localDenseWeight, (v) => {
+                void applyConfigToLocalServer({ localDenseWeight: v });
+              }),
+              pillGroup("loc-vdb", "Local Vector DB", [{ label: "Qdrant (Embedded)", value: "qdrant" }, { label: "SQLite + FTS5", value: "sqlite" }], p.localVectorBackend, (v) => {
+                void applyConfigToLocalServer({ localVectorBackend: v });
+              }),
+              ...((_i = lst == null ? void 0 : lst.store) == null ? void 0 : _i.fallback_reason) ? [tray.text({ text: String(lst.store.fallback_reason), style: { fontSize: "9.5px", color: "#fcd34d" } })] : [],
+              pillGroup("loc-dev", "Device (AMD DirectML / NVIDIA CUDA / MPS / CPU)", [{ label: "Auto", value: "auto" }, { label: "CUDA", value: "cuda" }, { label: "AMD/DML", value: "dml" }, { label: "MPS", value: "mps" }, { label: "CPU", value: "cpu" }], p.localDevice, (v) => {
+                void applyConfigToLocalServer({ localDevice: v });
+              }),
+              prefSwitch("loc-fb", "Auto-fallback to CPU if GPU VRAM insufficient or errors", p.localAutoGpuFallback, () => {
+                void applyConfigToLocalServer({ localAutoGpuFallback: !p.localAutoGpuFallback });
+              }),
+              prefSwitch("loc-rr", "Enable Local Cross-Encoder Rerank", p.localRerankEnabled, () => {
+                void applyConfigToLocalServer({ localRerankEnabled: !p.localRerankEnabled });
+              }),
+              ...p.localRerankEnabled ? [
+                pillGroup("loc-rrsz", "Rerank Model Size", [{ label: "0.6B", value: "0.6b" }, { label: "4B", value: "4b" }], p.localRerankSize, (v) => {
+                  void applyConfigToLocalServer({ localRerankSize: v });
+                }),
+                pillGroup("loc-rrpr", "Rerank Precision", [{ label: "FP16", value: "fp16" }, { label: "FP8", value: "fp8" }], p.localRerankPrecision, (v) => {
+                  void applyConfigToLocalServer({ localRerankPrecision: v });
+                }),
+                pillGroup("loc-rrk", "Rerank Top-K", [{ label: "5", value: 5 }, { label: "10", value: 10 }, { label: "20", value: 20 }, { label: "40", value: 40 }], p.localRerankTopK, (v) => {
+                  void applyConfigToLocalServer({ localRerankTopK: v });
+                })
+              ] : [],
+              tray.flex({
+                direction: "row",
+                style: { gap: "6px", flexWrap: "wrap", justifyContent: "space-between", paddingTop: "6px", borderTop: "1px solid rgba(255,255,255,0.06)" },
+                items: [
+                  tray.button({ label: "Free VRAM (Unload)", size: "xs", intent: "gray-subtle", onClick: onLocalUnload, style: { backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                  tray.button({ label: "Reset AI Defaults", size: "xs", intent: "gray-subtle", onClick: onLocalResetAi, style: { backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.1)" } }),
+                  tray.button({ label: "Stop Server", size: "xs", intent: "alert-subtle", onClick: onLocalStop }),
+                  tray.button({ label: "Clear Index", size: "xs", intent: "gray-subtle", style: { color: "#fda4af" }, onClick: onLocalClear })
+                ]
+              })
+            ];
+          } else {
+            const balanceBlock = bal ? bal.quota_tracked === false ? [tray.div({ style: { padding: "11px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" }, items: [tray.flex({ direction: "row", style: { alignItems: "center", justifyContent: "space-between" }, items: [tray.text({ text: `${bal.tier_name || "Admin"} \xB7 Unlimited`, style: { fontSize: "12.5px", fontWeight: "600", color: "#6ee7b7" } }), tray.button({ label: "Refresh", size: "xs", intent: "gray-subtle", onClick: onRefreshBalance })] })] })] : [
+              tray.div({
+                style: { padding: "11px 12px", borderRadius: "10px", backgroundColor: "#14141b", border: "1px solid rgba(255,255,255,0.08)" },
+                items: [
+                  tray.stack({
+                    gap: 2,
+                    style: { gap: "8px" },
+                    items: [
+                      tray.flex({ direction: "row", style: { alignItems: "center", justifyContent: "space-between" }, items: [tray.flex({ direction: "row", style: { alignItems: "center", gap: "7px" }, items: [tray.text({ text: String(bal.tier_name || bal.tier), style: { fontSize: "12.5px", fontWeight: "600", color: "#fafafa" } }), tray.span({ text: String(bal.subscription_status || "active"), style: { fontSize: "10px", fontWeight: "500", padding: "1px 6px", borderRadius: "999px", backgroundColor: "rgba(16,185,129,0.14)", color: "#6ee7b7" } })] }), tray.button({ label: "Refresh", size: "xs", intent: "gray-subtle", style: { height: "24px", fontSize: "11px", padding: "0 9px", borderRadius: "6px", backgroundColor: "rgba(255,255,255,0.06)", border: "1px solid rgba(255,255,255,0.09)" }, onClick: onRefreshBalance })] }),
+                      tray.flex({ direction: "row", style: { gap: "7px" }, items: [renderMetricTile("Normal Quota", fmtNum((_j = bal.total_normal_available) != null ? _j : bal.normal_quota_remaining), `of ${fmtNum(bal.normal_quota_max)}`), renderMetricTile("Advanced / Lore", fmtNum((_k = bal.total_advanced_available) != null ? _k : bal.advanced_quota_remaining), `of ${fmtNum(bal.advanced_quota_max)}`)] }),
+                      tray.flex({ direction: "row", style: { gap: "7px" }, items: [renderMetricTile("PAYG Wallet", `$${Number(bal.payg_balance_usd || 0).toFixed(2)}`, `~${fmtNum(bal.payg_equivalent_normal_requests)} Normal`, Number(bal.payg_balance_usd || 0) > 0 ? "#6ee7b7" : "#f4f4f5"), Number(bal.bonus_normal_remaining || 0) > 0 ? renderMetricTile("Bonus Credits", fmtNum(bal.bonus_normal_remaining), "Normal pool", "#fcd34d") : renderMetricTile("Reset Window", bal.days_remaining != null ? `${bal.days_remaining}d` : "Never", bal.rate_limits ? `${bal.rate_limits.rps} rps \xB7 ${bal.rate_limits.rpm} rpm` : "Live balance")] })
+                    ]
+                  })
+                ]
+              })
+            ] : [];
+            subBody = [
+              modePicker,
+              ...balanceBlock,
+              tray.div({ className: "aar-input", items: [tray.input({ label: "API Key", placeholder: "aar_live_...", fieldRef: apiKeyInput })] }),
+              tray.flex({
+                direction: "row",
+                style: { alignItems: "center", justifyContent: "space-between", gap: "8px" },
+                items: [
+                  tray.text({ text: `${fmtNum(libCount)} local anime matched`, style: { fontSize: "11px", color: "#71717a" } }),
+                  tray.flex({ direction: "row", style: { gap: "6px" }, items: [...hasKey ? [tray.button({ label: "Clear", size: "sm", intent: "gray-subtle", onClick: onClearKey, style: { height: "30px", padding: "0 12px", borderRadius: "7px", backgroundColor: "transparent", border: "1px solid rgba(255,255,255,0.1)", color: "#a1a1aa" } })] : [], tray.button({ label: loading.get() ? "Verifying..." : hasKey ? "Update Key" : "Connect", size: "sm", intent: "primary", loading: loading.get(), onClick: onSaveKey, style: { height: "30px", padding: "0 14px", borderRadius: "7px" } })] })
+                ]
+              }),
+              tray.div({
+                style: { borderTop: "1px solid rgba(255,255,255,0.06)", paddingTop: "8px" },
+                items: [tray.flex({ direction: "row", style: { justifyContent: "space-between" }, items: [tray.anchor({ text: "Get free key", href: SIGNUP_URL, target: "_blank", style: { fontSize: "11px", color: "#a5b4fc", textDecoration: "none" } }), tray.anchor({ text: "Dashboard", href: DASHBOARD_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } }), tray.anchor({ text: "Plans & Pro+", href: PRICING_URL, target: "_blank", style: { fontSize: "11px", color: "#9ca3af", textDecoration: "none" } })] })]
+              })
+            ];
+          }
         } else if (sub === "modules") {
           subBody = [
             tray.div({

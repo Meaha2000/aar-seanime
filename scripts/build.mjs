@@ -32,7 +32,7 @@ const result = await esbuild.build({
   bundle: true,
   write: false,
   platform: "neutral",
-  target: "es2019",
+  target: "es2016",
   format: "iife",
   globalName: "__AAR_PLUGIN__",
   plugins: [aarPlugin],
